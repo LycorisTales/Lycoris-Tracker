@@ -1030,9 +1030,10 @@ function jackPiece(reach, at, [x, z], radius) {
 function usableExits(map, floor) {
   const rows = view.data.exits?.[map] ?? [];
   const leads = new Map();
-  for (const [exit, destination, checks] of rows) {
+  for (const [exit, destination, checks, knockOnly] of rows) {
     if (leads.has(exit) || !allHold(checks, 0)) continue;
-    leads.set(exit, destination);
+    // A house door Jack only knocks at: its people answer, he stays out.
+    leads.set(exit, knockOnly ? 0 : destination);
   }
   const exits = new Map();
   for (const group of floor.groups) {
