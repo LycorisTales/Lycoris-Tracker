@@ -943,6 +943,28 @@ function glide(m, now) {
   return [m.fx + (m.tx - m.fx) * k, m.fz + (m.tz - m.fz) * k];
 }
 
+// Where an item is taken: the middle of the event floor that starts its
+// script (where a kick or a check there lands), or else the object it names.
+function itemSpot(floor, item) {
+  floor.spots ??= new Map();
+  if (!floor.spots.has(item.script)) {
+    let [x, z, count] = [0, 0, 0];
+    for (const group of floor.groups) {
+      const events = group.events ?? [];
+      const [ox, oz] = group.origin;
+      events.forEach((lanes, index) => {
+        if (![lanes & 255, (lanes >> 8) & 255, (lanes >> 16) & 255].includes(item.script)) return;
+        const t = group.triangles.slice(index * 7, index * 7 + 6);
+        x += (t[0] + t[2] + t[4]) / 3 + ox;
+        z += (t[1] + t[3] + t[5]) / 3 + oz;
+        count += 1;
+      });
+    }
+    floor.spots.set(item.script, count ? [x / count, z / count] : floor.objects?.[item.object] ?? null);
+  }
+  return floor.spots.get(item.script);
+}
+
 let mapPending = false;
 function redrawMap() {
   if (mapPending) return;
@@ -991,7 +1013,7 @@ function drawMap() {
   }
   // Room for the items and characters too, where they stand past the walls.
   const marks = [
-    ...(view.items?.[map] ?? []).map((item) => floor.objects?.[item.object]).filter(Boolean),
+    ...(view.items?.[map] ?? []).map((item) => itemSpot(floor, item)).filter(Boolean),
     ...keyedActors().filter(({ c }) => (c < view.state.records.length && !UNSEEN.has(c)) || isEnemy(c))
       .map(({ x, z }) => [x, z]),
   ];
@@ -1035,7 +1057,7 @@ function drawMap() {
   const unit = Math.max(0.6, Math.min(1, width / 700));
   view.mapMarks = [];
   for (const item of view.items?.[map] ?? []) {
-    const spot = floor.objects?.[item.object];
+    const spot = itemSpot(floor, item);
     if (!spot) continue;
     const [px, py] = at(spot[0], spot[1]);
     const taken = flagValue(item.flag[0], item.flag[1]) === 3;
