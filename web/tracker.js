@@ -1215,24 +1215,39 @@ function fighterRow(fighter) {
 // leave; defeated allies stay.
 function drawBattle() {
   const all = fighters();
+  // A battle ends once its fighters have been gone a moment: a list that
+  // empties for an instant mid-battle is not a new battle.
+  if (all.length) {
+    view.battleGone = null;
+  } else if (view.inBattle) {
+    view.battleGone ??= performance.now();
+    if (performance.now() - view.battleGone < 1500) {
+      setTimeout(redrawMap, 1600);
+      return;
+    }
+  }
   const on = all.length > 0;
   // A battle starting brings its view up; its end goes back to the tab shown
-  // before it.
+  // before it, unless another tab was picked meanwhile.
   const started = on && !view.inBattle;
   const ended = !on && view.inBattle;
   view.inBattle = on;
   if (started) {
     view.beforeBattle = view.tab;
+    view.battlePicked = false;
     if (view.tab !== "map") {
       showTab("map");
       return;
     }
   }
-  if (ended && view.beforeBattle && view.beforeBattle !== view.tab) {
-    const back = view.beforeBattle;
+  if (ended) {
+    const back = view.battlePicked ? null : view.beforeBattle;
     view.beforeBattle = null;
-    showTab(back);
-    return;
+    view.battlePicked = false;
+    if (back && back !== view.tab) {
+      showTab(back);
+      return;
+    }
   }
   const tab = document.querySelector('[data-tab="map"]');
   if (tab.dataset.text !== (on ? "Battle" : "Map")) {
@@ -1671,7 +1686,11 @@ async function start() {
     styleArt();
   }
   for (const tab of document.querySelectorAll(".tab")) {
-    tab.addEventListener("click", () => showTab(tab.dataset.tab));
+    tab.addEventListener("click", () => {
+      // A tab picked during a battle stays: the battle's end leaves it.
+      if (view.inBattle) view.battlePicked = true;
+      showTab(tab.dataset.tab);
+    });
   }
   document.getElementById("detail-close").addEventListener("click", closeDetail);
   document.getElementById("map-canvas").addEventListener("mousemove", mapHover);
