@@ -892,139 +892,15 @@ function plateOf(map) {
 // The exits Jack can take from this map now: each exit's walkable floor (its
 // triangles on normal floor) and where it leads, taken as the game takes it,
 // from the exit's first row whose conditions pass.
-// Which floor Jack can walk to: the map's normal floor drawn at half the
-// canvas's pixels, cut by every wall line, split into the pieces a walk can
-// join. Each usable exit is kept with the pieces its
-// floor touches. Worked out again only when the map, its walls, the size or
-// the exits change.
-function exitReach(map, floor, lines, at, width, height) {
-  const exits = usableExits(map, floor);
-  const radius = view.state?.radius ?? 0;
-  const [x0, y0] = at(0, 0);
-  const [x1] = at(1, 0);
-  const scale = x1 - x0;
-  const key = JSON.stringify([map, width, height, x0, y0, scale, radius, view.state?.landscape,
-    exits.map(({ destination, triangles }) => [destination, triangles.length])]);
-  if (view.exitReach?.key === key) return view.exitReach;
-  const q = 0.25 * (window.devicePixelRatio || 1) * 2;
-  const [w, h] = [Math.max(1, Math.ceil(width * q)), Math.max(1, Math.ceil(height * q))];
-  const mask = document.createElement("canvas");
-  mask.width = w;
-  mask.height = h;
-  const m = mask.getContext("2d", { willReadFrequently: true });
-  m.setTransform(q, 0, 0, q, 0, 0);
-  const live = view.state?.landscape ?? [];
-  m.fillStyle = "#fff";
-  floor.groups.forEach((group, index) => {
-    const state = live[index];
-    const off = state ? (state[0] & 0x8000) !== 0 : group.off;
-    if (group.kind !== 0 || off) return;
-    const [ox, oz] = state ? [state[1], state[2]] : group.origin;
-    const tr = group.triangles;
-    for (let i = 0; i + 6 < tr.length; i += 7) {
-      m.beginPath();
-      m.moveTo(...at(tr[i] + ox, tr[i + 1] + oz));
-      m.lineTo(...at(tr[i + 2] + ox, tr[i + 3] + oz));
-      m.lineTo(...at(tr[i + 4] + ox, tr[i + 5] + oz));
-      m.closePath();
-      m.fill();
-      // Neighbouring triangles touch without a seam.
-      m.strokeStyle = "#fff";
-      m.lineWidth = 1 / q;
-      m.stroke();
-    }
-  });
-  m.globalCompositeOperation = "destination-out";
-  m.lineCap = "round";
-  m.lineWidth = 1.5 / q;
-  m.beginPath();
+// Whether a point lies inside the wall lines: a ray from it crosses them an
+// odd number of times.
+function insideWalls(lines, [px, pz]) {
+  let inside = false;
   for (const [ax, az, bx, bz] of lines) {
-    m.moveTo(...at(ax, az));
-    m.lineTo(...at(bx, bz));
+    if ((az > pz) === (bz > pz)) continue;
+    if (px < ax + ((pz - az) * (bx - ax)) / (bz - az)) inside = !inside;
   }
-  m.stroke();
-  const pixels = m.getImageData(0, 0, w, h).data;
-  // Pieces: 4-connected runs of walkable pixels.
-  const pieces = new Int32Array(w * h).fill(-1);
-  let count = 0;
-  const stack = [];
-  for (let start = 0; start < w * h; start++) {
-    if (pieces[start] >= 0 || pixels[start * 4 + 3] < 128) continue;
-    pieces[start] = count;
-    stack.push(start);
-    while (stack.length) {
-      const i = stack.pop();
-      const x = i % w;
-      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
-        if (j < 0 || j >= w * h || pieces[j] >= 0 || pixels[j * 4 + 3] < 128) continue;
-        pieces[j] = count;
-        stack.push(j);
-      }
-    }
-    count += 1;
-  }
-  // The pieces each exit's floor lies in.
-  const reached = exits.map(({ destination, triangles }) => {
-    const own = document.createElement("canvas");
-    own.width = w;
-    own.height = h;
-    const o = own.getContext("2d", { willReadFrequently: true });
-    o.setTransform(q, 0, 0, q, 0, 0);
-    o.fillStyle = "#fff";
-    o.strokeStyle = "#fff";
-    o.lineJoin = "round";
-    o.lineWidth = 1 / q;
-    let [cx, cz] = [0, 0];
-    for (const triangle of triangles) {
-      o.beginPath();
-      triangle.forEach(([x, z], k) => (k ? o.lineTo(...at(x, z)) : o.moveTo(...at(x, z))));
-      o.closePath();
-      o.fill();
-      o.stroke();
-      cx += (triangle[0][0] + triangle[1][0] + triangle[2][0]) / 3;
-      cz += (triangle[0][1] + triangle[1][1] + triangle[2][1]) / 3;
-    }
-    const covered = o.getImageData(0, 0, w, h).data;
-    const touches = new Set();
-    for (let i = 0; i < w * h; i++) if (covered[i * 4 + 3] >= 128 && pieces[i] >= 0) touches.add(pieces[i]);
-    return { destination, triangles, middle: [cx / triangles.length, cz / triangles.length], touches };
-  });
-  view.exitReach = { key, w, h, q, pieces, exits: reached };
-  return view.exitReach;
-}
-
-// The piece of floor under a point, or null.
-function pieceAt(reach, at, [x, z]) {
-  const [px, py] = at(x, z);
-  const [ix, iy] = [Math.round(px * reach.q), Math.round(py * reach.q)];
-  if (ix < 0 || iy < 0 || ix >= reach.w || iy >= reach.h) return null;
-  const piece = reach.pieces[iy * reach.w + ix];
-  return piece >= 0 ? piece : null;
-}
-
-// The piece of floor Jack stands on (the nearest walkable pixel within his
-// radius), or null when he is not on this map's floor.
-function jackPiece(reach, at, [x, z], radius) {
-  const [px, py] = at(x, z);
-  const [cx, cy] = [Math.round(px * reach.q), Math.round(py * reach.q)];
-  const [ax] = at(0, 0);
-  const [bx] = at(1, 0);
-  const span = Math.ceil((radius * (bx - ax) + 4) * reach.q);
-  let best = null;
-  let distance = Infinity;
-  for (let dy = -span; dy <= span; dy++) {
-    for (let dx = -span; dx <= span; dx++) {
-      const [ix, iy] = [cx + dx, cy + dy];
-      if (ix < 0 || iy < 0 || ix >= reach.w || iy >= reach.h) continue;
-      const piece = reach.pieces[iy * reach.w + ix];
-      const d = dx * dx + dy * dy;
-      if (piece >= 0 && d < distance) {
-        distance = d;
-        best = piece;
-      }
-    }
-  }
-  return best;
+  return inside;
 }
 
 function usableExits(map, floor) {
@@ -1503,16 +1379,12 @@ function drawMap() {
   // script's flag pair reads 3).
   // Marker sizes follow the map's width (smaller on a phone).
   const unit = Math.max(0.6, Math.min(1, width / 700));
-  // Where Jack can walk from where he stands.
-  const reach = exitReach(map, floor, lines, at, width, height);
-  const jack = keyedActors().find(({ c }) => c === view.state.current_character);
-  const piece = jack ? jackPiece(reach, at, [jack.x, jack.z], view.state.radius ?? 0) : null;
   view.mapMarks = [];
   for (const item of view.items?.[map] ?? []) {
     let spot = itemSpot(floor, item);
     if (!spot) continue;
-    // One off the floor Jack walks on is drawn on the nearest wall line.
-    if (piece != null && pieceAt(reach, at, spot) !== piece) spot = nearestOnLine(lines, spot) ?? spot;
+    // One outside the walls is drawn on the nearest wall line.
+    if (!insideWalls(lines, spot)) spot = nearestOnLine(lines, spot) ?? spot;
     const [px, py] = at(spot[0], spot[1]);
     const taken = flagValue(item.flag[0], item.flag[1]) === 3;
     const d = 7 * unit;
@@ -1531,11 +1403,16 @@ function drawMap() {
   }
   const now = performance.now();
   let moving = false;
-  // Exits Jack can take and walk to from where he stands: their floor shaded,
-  // and the destination's name plate beside it.
+  // Exits Jack can take: their trigger floor shaded, and the destination's
+  // name plate beside it.
   {
-    for (const { destination, triangles, middle, touches } of reach.exits) {
-      if (piece != null && !touches.has(piece)) continue;
+    for (const { destination, triangles } of usableExits(map, floor)) {
+      let [cx, cz] = [0, 0];
+      for (const triangle of triangles) {
+        cx += (triangle[0][0] + triangle[1][0] + triangle[2][0]) / 3 / triangles.length;
+        cz += (triangle[0][1] + triangle[1][1] + triangle[2][1]) / 3 / triangles.length;
+      }
+      const middle = [cx, cz];
       g.fillStyle = "rgba(60, 120, 70, 0.4)";
       g.strokeStyle = "rgba(40, 90, 50, 0.6)";
       g.lineWidth = 1;
