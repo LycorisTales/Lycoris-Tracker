@@ -700,13 +700,13 @@ function drawTop() {
   const total = view.data.recruits.length;
   // Friend book entries: everyone who ever joined, kept across New Game+.
   const have = view.data.recruits.filter((r) => inFriendBook(r.character)).length;
-  const path = routeWords(route());
-  if (changed("where", `${view.state.map}|${path}`)) {
+  if (changed("where", `${view.state.map}`)) {
     where.replaceChildren(...(view.state.map != null
       ? [picture(artUrl(`map/${view.state.map}.png`), { class: "map-name", alt: "" })]
-      : []), el("span", {}, path));
+      : []));
   }
   setText(counts, `Recruited ${have} / ${total}`);
+  counts.hidden = view.tab === "map";
   const url = portraitUrl(view.state.current_character);
   if (lead.getAttribute("src") !== url) lead.src = url;
 }
@@ -855,6 +855,7 @@ function showTab(name) {
     else tab.removeAttribute("aria-current");
   }
   for (const page of document.querySelectorAll(".page")) page.hidden = page.id !== name;
+  document.getElementById("counts").hidden = name === "map";
   drawMap();
 }
 
@@ -973,6 +974,18 @@ function drawMap() {
     right = Math.max(right, x1, x2);
     top = Math.max(top, z1, z2);
     bottom = Math.min(bottom, z1, z2);
+  }
+  // Room for the items and characters too, where they stand past the walls.
+  const marks = [
+    ...(view.items?.[map] ?? []).map((item) => floor.objects?.[item.object]).filter(Boolean),
+    ...(view.state.actors ?? []).filter(([c]) => c < view.state.records.length && !UNSEEN.has(c))
+      .map(([, x, z]) => [x, z]),
+  ];
+  for (const [x, z] of marks) {
+    left = Math.min(left, x);
+    right = Math.max(right, x);
+    top = Math.max(top, z);
+    bottom = Math.min(bottom, z);
   }
   const pad = 24;
   const scale = Math.min((width - 2 * pad) / Math.max(right - left, 1),
