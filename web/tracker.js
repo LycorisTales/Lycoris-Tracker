@@ -1105,11 +1105,22 @@ function bigCard(fighter, slot) {
 function drawBattle() {
   const all = fighters();
   const on = all.length > 0;
-  // A battle starting brings its view up.
+  // A battle starting brings its view up; its end goes back to the tab shown
+  // before it.
   const started = on && !view.inBattle;
+  const ended = !on && view.inBattle;
   view.inBattle = on;
-  if (started && view.tab !== "map") {
-    showTab("map");
+  if (started) {
+    view.beforeBattle = view.tab;
+    if (view.tab !== "map") {
+      showTab("map");
+      return;
+    }
+  }
+  if (ended && view.beforeBattle && view.beforeBattle !== view.tab) {
+    const back = view.beforeBattle;
+    view.beforeBattle = null;
+    showTab(back);
     return;
   }
   const tab = document.querySelector('[data-tab="map"]');
