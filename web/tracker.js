@@ -816,8 +816,13 @@ function openDetail(c) {
   const signature = `${c}|${body.map((node) => node.outerHTML).join("")}`;
   if (!changed("detail", signature)) return;
   setText(document.getElementById("detail-name"), nameOf(c));
+  // The portrait carries the name; the written one stands in when it fails.
   const image = document.getElementById("detail-card");
-  if (image.getAttribute("src") !== portraitUrl(c)) image.src = portraitUrl(c);
+  if (image.getAttribute("src") !== portraitUrl(c)) {
+    image.onload = () => image.classList.add("named");
+    image.onerror = () => image.classList.remove("named");
+    image.src = portraitUrl(c);
+  }
   document.getElementById("detail-body").replaceChildren(...body);
   // In the disc's glyphs from the start, not at the next game update.
   glyphs(document.getElementById("detail"));

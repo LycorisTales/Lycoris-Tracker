@@ -191,6 +191,7 @@ details.missed-list summary { cursor: pointer; font-size: 24px; }
 }
 
 .detail-card { height: 120px; width: auto; display: block; }
+.detail-card.named + h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
 
 .detail h2 { font-weight: normal; font-size: 30px; margin: 14px 0 6px; }
 
