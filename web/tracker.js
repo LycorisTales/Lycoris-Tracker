@@ -140,7 +140,7 @@ function holds(check, self) {
       return guildMembers(arg).filter((c) => c !== leaderOf(arg)).every(recruited);
     case "missed": return arg.some((c) => missed(entry(c)));
     case "in_party": return view.state.party.includes(arg);
-    case "possible": return recruited(arg) || possible(arg);
+    case "possible": return recruited(arg) || (view.storyOnly ? possible(arg) : availableNow(arg));
     case "reach_map": return reachable(arg);
     case "has_item": return itemCount(arg[0]) >= arg[1];
     case "lacks_item": return itemCount(arg) === 0;
@@ -286,6 +286,19 @@ function possible(c) {
     return available(r);
   } finally {
     view.storyOnly = was;
+    asking.delete(c);
+  }
+}
+
+// Whether someone a gate needs can be recruited right now (their level,
+// routine and place included): a recruit waiting on them is listed only then.
+function availableNow(c) {
+  const r = entry(c);
+  if (!r || asking.has(c)) return false;
+  asking.add(c);
+  try {
+    return available(r);
+  } finally {
     asking.delete(c);
   }
 }
