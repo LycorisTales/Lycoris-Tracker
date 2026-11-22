@@ -687,8 +687,9 @@ function drawTop() {
     setText(connection, "");
   }
   connection.hidden = view.connected && view.state != null;
-  // In the app: how it finds the game (Auto, or Manual with an address).
-  document.getElementById("address").hidden = !app;
+  // In the app, until it reaches the game: how it finds it (Auto, or Manual
+  // with an address).
+  document.getElementById("address").hidden = !app || view.connected;
   sideFilter();
   if (!view.state) {
     shown.delete("where");
