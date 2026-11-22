@@ -26,6 +26,9 @@
 * { box-sizing: border-box; }
 
 html, body { margin: 0; min-height: 100%; }
+/* Scrolling stays; the bars are hidden. */
+html, body, .detail { scrollbar-width: none; }
+html::-webkit-scrollbar, body::-webkit-scrollbar, .detail::-webkit-scrollbar { display: none; }
 
 body {
   /* One parchment scaled to the window: its edges do not tile cleanly. */
