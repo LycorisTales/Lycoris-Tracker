@@ -334,7 +334,8 @@ details.missed-list summary { cursor: pointer; font-size: 24px; }
 .battle .big-card img { width: 100%; height: auto; display: block; }
 .battle .big-card.empty { visibility: hidden; }
 .battle .fighters { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 16px; }
-.battle .fighters + .fighters { margin-top: 14px; }
+/* Allies, a rule, then enemies. */
+.battle .fighters + .fighters { margin-top: 12px; padding-top: 12px; border-top: 2px solid var(--rule); }
 .battle .fighters li { display: flex; flex-direction: column; gap: 1px; font-size: 14px; }
 .battle .fighters img.hp { width: 120px; height: auto; display: block; }
 .battle .fighters li.down { opacity: 0.45; }
