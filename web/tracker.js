@@ -790,7 +790,7 @@ function openDetail(c) {
       const state = finished[index] ? "done" : ready ? "now" : "later";
       // A picture of where the step happens, full size on a click.
       const image = step.image
-        ? el("a", { class: "step-image", href: `steps/${step.image}.webp`, target: "_blank" },
+        ? el("a", { class: "step-image", href: `steps/${step.image}.webp`, onclick: showPicture },
           el("img", { src: `steps/${step.image}.webp`, alt: "", loading: "lazy" }))
         : null;
       // The right answer to each question the step can ask.
@@ -821,6 +821,19 @@ function openDetail(c) {
   // In the disc's glyphs from the start, not at the next game update.
   glyphs(document.getElementById("detail"));
   document.getElementById("detail").hidden = false;
+}
+
+// A step's picture at full size over the page (the app opens no new
+// windows); a click or Escape closes it.
+function showPicture(event) {
+  event.preventDefault();
+  const viewer = document.getElementById("picture");
+  viewer.querySelector("img").src = event.currentTarget.href;
+  viewer.hidden = false;
+}
+
+function closePicture() {
+  document.getElementById("picture").hidden = true;
 }
 
 function closeDetail() {
@@ -1202,8 +1215,11 @@ async function start() {
   document.addEventListener("click", (event) => {
     if (!event.target.closest(".card, #map-canvas")) document.getElementById("tip").hidden = true;
   });
+  document.getElementById("picture").addEventListener("click", closePicture);
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeDetail();
+    if (event.key !== "Escape") return;
+    if (!document.getElementById("picture").hidden) closePicture();
+    else closeDetail();
   });
   // The pre-split path filter, remembered in this browser.
   try {

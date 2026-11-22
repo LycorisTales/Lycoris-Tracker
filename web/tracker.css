@@ -308,3 +308,9 @@ details.missed-list summary { cursor: pointer; font-size: 24px; }
 }
 
 .tip[hidden] { display: none; }
+
+/* A step's picture at full size, over everything; a click closes it. */
+.picture { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center;
+  padding: 16px; background: rgba(20, 14, 8, 0.75); cursor: zoom-out; }
+.picture[hidden] { display: none; }
+.picture img { max-width: 100%; max-height: 100%; border: 2px solid var(--plate-edge); }
