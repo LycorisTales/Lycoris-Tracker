@@ -993,6 +993,15 @@ function exitReach(map, floor, lines, at, width, height) {
   return view.exitReach;
 }
 
+// The piece of floor under a point, or null.
+function pieceAt(reach, at, [x, z]) {
+  const [px, py] = at(x, z);
+  const [ix, iy] = [Math.round(px * reach.q), Math.round(py * reach.q)];
+  if (ix < 0 || iy < 0 || ix >= reach.w || iy >= reach.h) return null;
+  const piece = reach.pieces[iy * reach.w + ix];
+  return piece >= 0 ? piece : null;
+}
+
 // The piece of floor Jack stands on (the nearest walkable pixel within his
 // radius), or null when he is not on this map's floor.
 function jackPiece(reach, at, [x, z], radius) {
@@ -1162,6 +1171,24 @@ function onFloor(floor, [px, pz]) {
     }
   }
   return false;
+}
+
+// The nearest point on the wall lines to a point.
+function nearestOnLine(lines, [px, pz]) {
+  let best = null;
+  let distance = Infinity;
+  for (const [ax, az, bx, bz] of lines) {
+    const dx = bx - ax, dz = bz - az;
+    const length = dx * dx + dz * dz;
+    const k = length ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / length)) : 0;
+    const point = [ax + k * dx, az + k * dz];
+    const d = Math.hypot(px - point[0], pz - point[1]);
+    if (d < distance) {
+      distance = d;
+      best = point;
+    }
+  }
+  return best;
 }
 
 function insideTriangle([x, z], [[x1, z1], [x2, z2], [x3, z3]]) {
@@ -1481,8 +1508,10 @@ function drawMap() {
   const piece = jack ? jackPiece(reach, at, [jack.x, jack.z], view.state.radius ?? 0) : null;
   view.mapMarks = [];
   for (const item of view.items?.[map] ?? []) {
-    const spot = itemSpot(floor, item);
+    let spot = itemSpot(floor, item);
     if (!spot) continue;
+    // One off the floor Jack walks on is drawn on the nearest wall line.
+    if (piece != null && pieceAt(reach, at, spot) !== piece) spot = nearestOnLine(lines, spot) ?? spot;
     const [px, py] = at(spot[0], spot[1]);
     const taken = flagValue(item.flag[0], item.flag[1]) === 3;
     const d = 7 * unit;
