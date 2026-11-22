@@ -866,6 +866,48 @@ const floors = new Map();
 // Characters with no body on the map: the Event Watcher.
 const UNSEEN = new Set([265]);
 const faces = new Map();
+// Map name plates by map number, for the exits' destinations.
+const plates = new Map();
+
+function plateOf(map) {
+  let plate = plates.get(map);
+  if (!plate) {
+    plate = { image: new Image(), ready: false };
+    plate.image.onload = () => {
+      plate.ready = true;
+      redrawMap();
+    };
+    plate.image.src = artUrl(`map/${map}.png`);
+    plates.set(map, plate);
+  }
+  return plate.ready ? plate.image : null;
+}
+
+// The exits Jack can take from this map now: each exit's walkable floor (its
+// triangles on normal floor) and where it leads, taken as the game takes it,
+// from the exit's first row whose conditions pass.
+function usableExits(map, floor) {
+  const rows = view.data.exits?.[map] ?? [];
+  const leads = new Map();
+  for (const [exit, destination, checks] of rows) {
+    if (leads.has(exit) || !allHold(checks, 0)) continue;
+    leads.set(exit, destination);
+  }
+  const exits = new Map();
+  for (const group of floor.groups) {
+    if (group.kind !== 0 || group.off) continue;
+    const [ox, oz] = group.origin;
+    (group.exits ?? []).forEach((exit, index) => {
+      const destination = leads.get(exit);
+      if (!exit || !destination) return;
+      const t = group.triangles.slice(index * 7, index * 7 + 6);
+      const triangle = [[t[0] + ox, t[1] + oz], [t[2] + ox, t[3] + oz], [t[4] + ox, t[5] + oz]];
+      if (!exits.has(exit)) exits.set(exit, { destination, triangles: [] });
+      exits.get(exit).triangles.push(triangle);
+    });
+  }
+  return [...exits.values()];
+}
 
 function floorOf(map) {
   if (!floors.has(map)) {
@@ -1115,6 +1157,33 @@ function drawMap() {
   }
   const now = performance.now();
   let moving = false;
+  // Exits Jack can take: their floor shaded, and the destination's name plate
+  // beside them.
+  for (const { destination, triangles } of usableExits(map, floor)) {
+    g.fillStyle = "rgba(60, 120, 70, 0.35)";
+    g.strokeStyle = "rgba(40, 90, 50, 0.8)";
+    g.lineWidth = 1.5;
+    let [cx, cz] = [0, 0];
+    for (const triangle of triangles) {
+      g.beginPath();
+      triangle.forEach(([x, z], k) => (k ? g.lineTo(...at(x, z)) : g.moveTo(...at(x, z))));
+      g.closePath();
+      g.fill();
+      g.stroke();
+      cx += (triangle[0][0] + triangle[1][0] + triangle[2][0]) / 3;
+      cz += (triangle[0][1] + triangle[1][1] + triangle[2][1]) / 3;
+    }
+    const plate = plateOf(destination);
+    if (plate) {
+      const [px, py] = at(cx / triangles.length, cz / triangles.length);
+      const h = 26 * unit;
+      const w = plate.naturalWidth * (h / plate.naturalHeight);
+      // Kept inside the canvas.
+      const x = Math.max(2, Math.min(width - w - 2, px - w / 2));
+      const y = Math.max(2, Math.min(height - h - 2, py - h - 6));
+      g.drawImage(plate, x, y, w, h);
+    }
+  }
   // Field enemies: red dots, under the characters.
   for (const actor of keyedActors()) {
     if (!isEnemy(actor)) continue;
