@@ -251,8 +251,11 @@ function available(r) {
   const gates = view.storyOnly && r.story_gates ? r.story_gates : r.gates;
   if (gates.length && !gates.some((gate) => allHold(gate, r.character))) return false;
   // Somewhere Jack cannot get to yet (an area still closed to him): where
-  // they stand, or the map they join on when that is fixed.
-  if (!view.storyOnly && !reachable(r.site_map ?? view.state.person_maps[r.character])) return false;
+  // they stand, or the map they join on when that is fixed. While a story
+  // event runs, someone the game has not placed on any map is not there yet
+  // (recruits met only through their own event, like Valkyrie, have no map).
+  const at = r.site_map ?? view.state.person_maps[r.character];
+  if (!view.storyOnly && (at ? !reachable(at) : storyEvent() !== 0)) return false;
   // A guild leader needs every other member first: each one still to recruit
   // must be possible at this point of the story (their story gates and
   // routines; their level and where they stand right now aside).
