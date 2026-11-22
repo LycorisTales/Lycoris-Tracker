@@ -338,6 +338,8 @@ details.missed-list summary { cursor: pointer; font-size: 24px; }
 .battle .gauge { position: relative; }
 .battle .gauge img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .battle .gauge-number:not([src]) { visibility: hidden; }
+/* HP past 9999 runs on to the right of the gauge. */
+.battle .gauge img.gauge-number { right: auto; width: auto; max-width: none; }
 /* The fill slides to the new HP as the game's gauge does. */
 .battle .gauge-fill { transition: clip-path 0.4s ease-out; }
 .battle .fighters { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 16px; }
