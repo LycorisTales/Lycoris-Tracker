@@ -687,8 +687,8 @@ function drawTop() {
     setText(connection, "");
   }
   connection.hidden = view.connected && view.state != null;
-  // In the app, the game's address while no game is found.
-  document.getElementById("address").hidden = !app || view.connected;
+  // In the app: how it finds the game (Auto, or Manual with an address).
+  document.getElementById("address").hidden = !app;
   sideFilter();
   if (!view.state) {
     shown.delete("where");
@@ -1218,7 +1218,7 @@ function feedSource() {
   const handlers = {};
   app.event.listen("feed", ({ payload }) => {
     for (const handler of handlers[payload.kind] ?? []) handler({ data: payload.data });
-  }).then(() => app.core.invoke("feed_start", { address: savedAddress() }));
+  }).then(() => app.core.invoke("feed_start", { address: wantedAddress() }));
   return { addEventListener: (kind, handler) => (handlers[kind] ??= []).push(handler) };
 }
 
@@ -1232,18 +1232,46 @@ function savedAddress() {
   }
 }
 
+// Auto finds the game on this computer; Manual uses the typed address. Both
+// are remembered on this device.
+function connectMode() {
+  try {
+    return localStorage.getItem("connect-mode") === "manual" ? "manual" : "auto";
+  } catch {
+    return "auto";
+  }
+}
+
+function wantedAddress() {
+  return connectMode() === "manual" ? savedAddress() : "";
+}
+
+function remember(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Not remembered: it still applies until the app closes.
+  }
+}
+
 function addressForm() {
   const form = document.getElementById("address");
   const input = document.getElementById("address-input");
   input.value = savedAddress();
+  form.dataset.mode = connectMode();
+  for (const radio of form.querySelectorAll('input[name="connect-mode"]')) {
+    radio.checked = radio.value === form.dataset.mode;
+    radio.addEventListener("change", () => {
+      form.dataset.mode = radio.value;
+      remember("connect-mode", radio.value);
+      // Auto looks for the game here at once; Manual waits for Connect.
+      if (radio.value === "auto") app.core.invoke("feed_address", { address: "" });
+    });
+  }
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const address = input.value.trim();
-    try {
-      localStorage.setItem("address", address);
-    } catch {
-      // Not remembered: the address still applies until the app closes.
-    }
+    remember("address", address);
     app.core.invoke("feed_address", { address });
   });
 }
