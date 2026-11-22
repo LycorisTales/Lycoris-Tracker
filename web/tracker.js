@@ -1105,6 +1105,13 @@ function bigCard(fighter, slot) {
 function drawBattle() {
   const all = fighters();
   const on = all.length > 0;
+  // A battle starting brings its view up.
+  const started = on && !view.inBattle;
+  view.inBattle = on;
+  if (started && view.tab !== "map") {
+    showTab("map");
+    return;
+  }
   const tab = document.querySelector('[data-tab="map"]');
   if (tab.dataset.text !== (on ? "Battle" : "Map")) {
     setText(tab, on ? "Battle" : "Map");
