@@ -902,6 +902,20 @@ function faceOf(c) {
 // fifth of the map, or a new map, places them at once.
 const motion = { map: null, last: 0, interval: 100, actors: new Map(), span: 0 };
 
+// The feed's actors, each with a key that tells copies of one number apart
+// (several enemies of a kind share their number), in the feed's order.
+function keyedActors() {
+  const count = new Map();
+  return (view.state?.actors ?? []).map(([c, x, z]) => {
+    const n = count.get(c) ?? 0;
+    count.set(c, n + 1);
+    return { key: `${c}#${n}`, c, x, z };
+  });
+}
+
+// Field enemies with no record of their own, drawn as red dots.
+const isEnemy = (c) => c >= (view.state?.records.length ?? Infinity) && (view.enemies?.has(c) ?? false);
+
 function noteActors() {
   const now = performance.now();
   if (view.state?.map !== motion.map) {
@@ -912,16 +926,16 @@ function noteActors() {
   }
   motion.last = now;
   const seen = new Set();
-  for (const [c, x, z] of view.state?.actors ?? []) {
-    seen.add(c);
-    const was = motion.actors.get(c);
+  for (const { key, x, z } of keyedActors()) {
+    seen.add(key);
+    const was = motion.actors.get(key);
     const [fx, fz] = was ? glide(was, now) : [x, z];
     const far = motion.span && Math.hypot(x - fx, z - fz) > motion.span / 5;
-    motion.actors.set(c, far || !was
+    motion.actors.set(key, far || !was
       ? { fx: x, fz: z, tx: x, tz: z, t0: now, dur: 0 }
       : { fx, fz, tx: x, tz: z, t0: now, dur: motion.interval });
   }
-  for (const c of motion.actors.keys()) if (!seen.has(c)) motion.actors.delete(c);
+  for (const key of motion.actors.keys()) if (!seen.has(key)) motion.actors.delete(key);
 }
 
 function glide(m, now) {
@@ -978,8 +992,8 @@ function drawMap() {
   // Room for the items and characters too, where they stand past the walls.
   const marks = [
     ...(view.items?.[map] ?? []).map((item) => floor.objects?.[item.object]).filter(Boolean),
-    ...(view.state.actors ?? []).filter(([c]) => c < view.state.records.length && !UNSEEN.has(c))
-      .map(([, x, z]) => [x, z]),
+    ...keyedActors().filter(({ c }) => (c < view.state.records.length && !UNSEEN.has(c)) || isEnemy(c))
+      .map(({ x, z }) => [x, z]),
   ];
   for (const [x, z] of marks) {
     left = Math.min(left, x);
@@ -1039,16 +1053,31 @@ function drawMap() {
     g.stroke();
     view.mapMarks.push({ px, py, r: d + 4, title: item.items.map(itemName).join(", ") });
   }
+  const now = performance.now();
+  let moving = false;
+  // Field enemies: red dots, under the characters.
+  for (const { key, c, x: rawX, z: rawZ } of keyedActors()) {
+    if (!isEnemy(c)) continue;
+    const m = motion.actors.get(key);
+    const [x, z] = m ? glide(m, now) : [rawX, rawZ];
+    if (m && now < m.t0 + m.dur) moving = true;
+    const [px, py] = at(x, z);
+    g.fillStyle = "rgba(190, 30, 25, 0.95)";
+    g.strokeStyle = "rgba(47, 33, 19, 0.9)";
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.arc(px, py, 6 * unit, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+  }
   // Characters: a face where they have a portrait, else a dot; Jack last.
   // Characters only: the numbered people with a record (objects, monsters
   // and script actors are numbered above them).
-  const actors = (view.state.actors ?? []).filter(([c]) => c < view.state.records.length && !UNSEEN.has(c));
+  const actors = keyedActors().filter(({ c }) => c < view.state.records.length && !UNSEEN.has(c));
   const lead = view.state.current_character;
-  actors.sort(([a], [b]) => (a === lead) - (b === lead));
-  const now = performance.now();
-  let moving = false;
-  for (const [c, rawX, rawZ] of actors) {
-    const m = motion.actors.get(c);
+  actors.sort((a, b) => (a.c === lead) - (b.c === lead));
+  for (const { key, c, x: rawX, z: rawZ } of actors) {
+    const m = motion.actors.get(key);
     const [x, z] = m ? glide(m, now) : [rawX, rawZ];
     if (m && now < m.t0 + m.dur) moving = true;
     const [px, py] = at(x, z);
@@ -1256,6 +1285,8 @@ async function start() {
   // The items each map's scripts give (chests, pots, crates), by map.
   view.items = await fetch("data/items.json").then((response) => (response.ok ? response.json() : {}))
     .catch(() => ({}));
+  view.enemies = new Set(await fetch("data/enemies.json").then((response) => (response.ok ? response.json() : []))
+    .catch(() => []));
   showTab("recruits");
   connect();
   draw();
