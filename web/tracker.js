@@ -1404,6 +1404,8 @@ function drawMap() {
     if (!insideWalls(lines, spot)) spot = nearestOnLine(lines, spot) ?? spot;
     const [px, py] = at(spot[0], spot[1]);
     const taken = flagValue(item.flag[0], item.flag[1]) === 3;
+    // A pickup the map keeps hidden until a flag shows it.
+    if (!taken && item.needs && !item.needs.some(flag)) continue;
     const d = 7 * unit;
     g.beginPath();
     g.moveTo(px, py - d);
