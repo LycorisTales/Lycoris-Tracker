@@ -10,6 +10,7 @@
   --art-tab0on: url("art/tab/0-on.png");
   --art-tab1on: url("art/tab/1-on.png");
   --art-tab2on: url("art/tab/2-on.png");
+  --art-message: url("art/message.png");
 
   --ink: #2f2113;
   --ink-soft: #5a4630;
@@ -306,10 +307,12 @@ details.missed-list summary { cursor: pointer; font-size: 24px; }
   position: absolute;
   z-index: 20;
   transform: translate(-50%, -130%);
-  padding: 6px 14px;
-  background: var(--parchment) var(--art-back) center / cover no-repeat;
-  border-top: 3px solid var(--plate-edge);
-  box-shadow: 0 4px 14px rgba(20, 12, 4, 0.45);
+  /* The message box: its parchment stretched to the text, black lettering. */
+  padding: 16px;
+  background: var(--art-message) center / 100% 100% no-repeat;
+  color: #000;
+  /* Lifted off the page's own parchment. */
+  filter: drop-shadow(0 3px 5px rgba(10, 6, 2, 0.9));
   white-space: nowrap;
   pointer-events: none;
 }

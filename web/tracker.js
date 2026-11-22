@@ -1399,7 +1399,7 @@ async function loadNames() {
 }
 
 const STYLE_ART = { back: "back.png", font: "font.png", tab0: "tab/0.png", tab1: "tab/1.png", tab2: "tab/2.png",
-  tab0on: "tab/0-on.png", tab1on: "tab/1-on.png", tab2on: "tab/2-on.png" };
+  tab0on: "tab/0-on.png", tab1on: "tab/1-on.png", tab2on: "tab/2-on.png", message: "message.png" };
 
 // The stylesheet's pictures from the app's art scheme; each connection asks
 // for them afresh.
