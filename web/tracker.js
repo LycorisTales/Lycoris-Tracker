@@ -143,6 +143,7 @@ function holds(check, self) {
     case "possible": return recruited(arg) || (view.storyOnly ? possible(arg) : availableNow(arg));
     case "reach_map": return reachable(arg);
     case "has_item": return itemCount(arg[0]) >= arg[1];
+    case "fewer_items": return itemCount(arg[0]) < arg[1];
     case "lacks_item": return itemCount(arg) === 0;
     case "equipped": return equipped(arg);
     case "spent": return eventValue(arg[0]) >= arg[1];
