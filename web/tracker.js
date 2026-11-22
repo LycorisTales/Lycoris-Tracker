@@ -1427,18 +1427,22 @@ function drawMap() {
     top = Math.max(top, z1, z2);
     bottom = Math.min(bottom, z1, z2);
   }
-  // Room for the items and characters too, where they stand past the walls.
-  const marks = [
-    ...(view.items?.[map] ?? []).map((item) => itemSpot(floor, item)).filter(Boolean),
-    ...keyedActors().filter((actor) => (actor.c < view.state.records.length && !UNSEEN.has(actor.c)) || isEnemy(actor))
-      .map(({ x, z }) => [x, z]),
-  ];
-  for (const [x, z] of marks) {
+  // Room for the items too. Characters and enemies past the walls do not
+  // widen the map, and on one map it never shrinks, so it holds still.
+  for (const [x, z] of (view.items?.[map] ?? []).map((item) => itemSpot(floor, item)).filter(Boolean)) {
     left = Math.min(left, x);
     right = Math.max(right, x);
     top = Math.max(top, z);
     bottom = Math.min(bottom, z);
   }
+  const held = view.mapBounds?.map === map ? view.mapBounds : null;
+  if (held) {
+    left = Math.min(left, held.left);
+    right = Math.max(right, held.right);
+    top = Math.max(top, held.top);
+    bottom = Math.min(bottom, held.bottom);
+  }
+  view.mapBounds = { map, left, right, top, bottom };
   const pad = 24;
   const scale = Math.min((width - 2 * pad) / Math.max(right - left, 1),
     (window.innerHeight * 0.75 - 2 * pad) / Math.max(top - bottom, 1));
