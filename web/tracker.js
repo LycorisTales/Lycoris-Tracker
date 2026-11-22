@@ -1,0 +1,1191 @@
+// The tracker page: reads the game's Data Feed (/feed), the disc's names
+// (/art/names.json) and the recruit rules (data/recruits.json), and shows who
+// can be recruited now.
+"use strict";
+
+// In the app (Tauri), the game's feed and art come through the app, not the
+// web view: art as the `art` link scheme, the feed as `feed` app events.
+const app = globalThis.__TAURI__ ?? null;
+const artUrl = (path) => (app ? app.core.convertFileSrc(path, "art") : `art/${path}`);
+
+const RECORD = { recruited: 0x10, level: 0x25, guild: 0x55, guildRank: 0x57 };
+const PERSONS = 305;
+
+const view = {
+  side: "all",
+  data: null,
+  names: { characters: [], items: [] },
+  state: null,
+  connected: false,
+  tab: "recruits",
+  open: null,
+  missedSeen: null,
+  bytes: new Map(),
+};
+
+// ---------------------------------------------------------------- live state
+
+function record(character) {
+  let bytes = view.bytes.get(character);
+  if (!bytes) {
+    const hex = view.state?.records?.[character] ?? "";
+    bytes = new Uint8Array(hex.length / 2);
+    for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.substr(i * 2, 2), 16);
+    view.bytes.set(character, bytes);
+  }
+  return bytes;
+}
+
+function flag(n) {
+  const word = view.state.flags[Math.floor(n / 32)] >>> 0;
+  return ((word >>> (n % 32)) & 1) === 1;
+}
+
+function flagValue(first, count) {
+  let value = 0;
+  for (let bit = 0; bit < count; bit++) if (flag(first + bit)) value |= 1 << bit;
+  return value;
+}
+
+// Recruited: the record's recruit bit, or for someone who only gets a friend
+// book entry (Dynas) their `recruited_when` checks.
+const recruited = (c) => (record(c)[RECORD.recruited] & 0x10) !== 0 || joinedOtherwise(c);
+const level = (c) => record(c)[RECORD.level] ?? 0;
+const guildOf = (c) => record(c)[RECORD.guild] ?? 0;
+const field = (name) => (name === "map" ? null : parseInt(name.replace("field_", ""), 16));
+
+// A friend book entry: record byte 0x11 bits 3-4 at 1.
+const inFriendBook = (c) => ((record(c)[0x11] ?? 0) >> 3 & 3) === 1;
+
+function joinedOtherwise(c) {
+  const when = view.data?.recruits.find((r) => r.character === c)?.recruited_when;
+  return when != null && when.every((check) => holds(check, c));
+}
+
+function recordField(c, name) {
+  if (name === "map") return view.state.person_maps[c] ?? 0;
+  // A bit range of a byte: `field_11_bits34` is bits 3-4 of byte 0x11.
+  const bits = /^field_([0-9a-f]+)_bits(\d)(\d)$/.exec(name);
+  if (bits) {
+    const byte = record(c)[parseInt(bits[1], 16)] ?? 0;
+    return (byte >> Number(bits[2])) & ((1 << (Number(bits[3]) - Number(bits[2]) + 1)) - 1);
+  }
+  const at = field(name);
+  return Number.isFinite(at) ? record(c)[at] ?? 0 : null;
+}
+
+function compare(left, op, right) {
+  switch (op) {
+    case "==": return left === right;
+    case "!=": return left !== right;
+    case "<": return left < right;
+    case "<=": return left <= right;
+    case ">": return left > right;
+    case ">=": return left >= right;
+    default: return false;
+  }
+}
+
+// Worn: an inventory row of the item with its equipped bit (flags bit 0).
+const equipped = (item) => (view.state.inventory ?? []).some(([number, , flags]) => number === item && (flags & 1) !== 0);
+// An event value (value[N]) as the game holds it.
+const eventValue = (index) => (view.state.values?.[index] ?? 0) | 0;
+// How many of the low `count` bits are set.
+const bitCount = (value, count) => {
+  let n = 0;
+  for (let bit = 0; bit < count; bit += 1) n += (value >> bit) & 1;
+  return n;
+};
+
+function itemCount(item) {
+  return (view.state.inventory ?? [])
+    .filter(([number]) => number === item)
+    .reduce((sum, [, quantity]) => sum + quantity, 0);
+}
+
+function route() {
+  const [first, count] = view.data.route.flags;
+  return flagValue(first, count);
+}
+
+const isSplit = () => [view.data.route.human, view.data.route.nonhuman].includes(route());
+
+function gone(c) {
+  const path = route();
+  const r = view.data.route;
+  if (path === r.human) return r.leave_on_human_path.includes(c);
+  if (path === r.nonhuman) return r.leave_on_nonhuman_path.includes(c);
+  return false;
+}
+
+function guildMembers(guild) {
+  return view.data.recruits.map((r) => r.character).filter((c) => guildOf(c) === guild);
+}
+
+// One check against the live state, for character `self`.
+function holds(check, self) {
+  const [kind, arg] = Object.entries(check)[0];
+  switch (kind) {
+    case "flag": return flag(arg);
+    case "flag_clear": return !flag(arg);
+    case "flag_value": return flagValue(arg[0], arg[1]) === arg[2];
+    case "flag_value_min": return flagValue(arg[0], arg[1]) >= arg[2];
+    case "flag_value_compare": return compare(flagValue(arg[0], arg[1]), arg[2], arg[3]);
+    case "jack_level_vs_own": return view.storyOnly || level(1) >= level(self) + arg;
+    case "jack_level_vs": return view.storyOnly || level(1) >= level(arg[0]) + arg[1];
+    case "level": return level(arg[0]) >= arg[1];
+    case "recruited": return arg.every(recruited);
+    case "not_recruited": return arg.every((c) => !recruited(c));
+    case "guild_complete":
+      return guildMembers(arg).filter((c) => c !== leaderOf(arg)).every(recruited);
+    case "missed": return arg.some((c) => missed(entry(c)));
+    case "in_party": return view.state.party.includes(arg);
+    case "possible": return recruited(arg) || possible(arg);
+    case "reach_map": return reachable(arg);
+    case "has_item": return itemCount(arg[0]) >= arg[1];
+    case "lacks_item": return itemCount(arg) === 0;
+    case "equipped": return equipped(arg);
+    case "spent": return eventValue(arg[0]) >= arg[1];
+    case "records_bought": return bitCount(eventValue(arg[0]), arg[1]) >= arg[1];
+    case "on_map": return view.state.person_maps[self] === arg;
+    case "present": return view.state.map != null && view.state.person_maps[arg] === view.state.map;
+    case "record_bit": return (recordField(arg[0], arg[1]) & arg[2]) !== 0;
+    case "record_bit_clear": return (recordField(arg[0], arg[1]) & arg[2]) === 0;
+    case "record_value": return recordField(arg[0], arg[1]) === arg[2];
+    case "record_compare": return compare(recordField(arg[0], arg[1]), arg[2], arg[3]);
+    case "routine": return view.ignoreRoutines || view.state.routines[arg[0]] === arg[1];
+    case "value": return (view.state.values[arg[0]] >>> 0) === arg[1];
+    case "value_not": return (view.state.values[arg[0]] >>> 0) !== arg[1];
+    case "all": return arg.every((inner) => holds(inner, self));
+    case "any": return arg.some((inner) => holds(inner, self));
+    default: return false;
+  }
+}
+
+const allHold = (checks, self) => checks.every((check) => holds(check, self));
+
+function leaderOf(guild) {
+  return guildMembers(guild).find((c) => record(c)[RECORD.guildRank] === 1);
+}
+
+function entry(c) {
+  return view.data.recruits.find((r) => r.character === c);
+}
+
+// Missable now: someone missable only through others (a guild leader whose
+// members can be missed) stops being so once none of those still can be,
+// and anyone stops once their closing checks can no longer hold.
+function stillMissable(r, seen = new Set()) {
+  if (!r?.missable) return false;
+  // Not yet at risk (an item not yet picked up that could later be sold).
+  if (r.missable_from && !allHold(r.missable_from, r.character)) return false;
+  // Once flags that stay set rule out every closing check (Gerald after
+  // Chains of Fate).
+  if (r.safe_when && allHold(r.safe_when, r.character)) return false;
+  if (!r.missable_through) return true;
+  seen.add(r.character);
+  return r.missable_through.some((c) => !seen.has(c) && !recruited(c) && !gone(c)
+    && stillMissable(entry(c), seen));
+}
+
+function missed(r) {
+  // Someone who left at the route split was not missed, whatever else holds.
+  if (!r || recruited(r.character) || gone(r.character)) return false;
+  return (r.closes ?? []).some((check) => holds(check, r.character));
+}
+
+// The maps Jack can walk to: each exit takes its first row whose conditions
+// pass, as the game does, and leads on only when that row has a destination
+// (otherwise it runs a script, such as a guard turning him back). The walk
+// starts where he stands and in the town room the game starts in (map 754):
+// areas such as an optional event's own maps are left through their events,
+// not their exits. Worked out again when the flags or his map change.
+const TOWN_MAP = 754;
+const reach = { key: null, maps: null };
+
+function reachable(map) {
+  const exits = view.data.exits;
+  const start = view.state.map;
+  if (!map || !exits) return true;
+  const key = `${start}|${view.state.flags.join(",")}`;
+  if (reach.key !== key) {
+    const starts = [start, TOWN_MAP].filter((at) => exits[at]);
+    const maps = new Set(starts);
+    const queue = [...starts];
+    while (queue.length) {
+      const taken = new Set();
+      for (const [exit, destination, checks] of exits[queue.pop()] ?? []) {
+        if (taken.has(exit) || !allHold(checks, 0)) continue;
+        taken.add(exit);
+        if (destination && !maps.has(destination)) {
+          maps.add(destination);
+          queue.push(destination);
+        }
+      }
+    }
+    reach.key = key;
+    reach.maps = maps;
+  }
+  return reach.maps.has(map);
+}
+
+const STORY_KINDS = new Set(["flag", "flag_clear", "flag_value", "flag_value_min", "flag_value_compare"]);
+
+// A recruit's steps for this point of the story: a step with `when` checks
+// shows only while they hold.
+function shownSteps(r) {
+  return (r.steps ?? []).filter((step) => !step.when || allHold(step.when, r.character));
+}
+
+// The step a hand-checked recruit is on: the first not yet done.
+function currentStep(r) {
+  return shownSteps(r).find((step) => !allHold(step.done, r.character));
+}
+
+function available(r) {
+  if (r.story || recruited(r.character) || gone(r.character) || missed(r)) return false;
+  // Asked whether they are possible at this point of the story, a recruit
+  // with `story_gates` answers by those instead (Thanos: every mission he
+  // needs offered, not just one on his list now).
+  const gates = view.storyOnly && r.story_gates ? r.story_gates : r.gates;
+  if (gates.length && !gates.some((gate) => allHold(gate, r.character))) return false;
+  // Somewhere Jack cannot get to yet (an area still closed to him): where
+  // they stand, or the map they join on when that is fixed.
+  if (!view.storyOnly && !reachable(r.site_map ?? view.state.person_maps[r.character])) return false;
+  // A guild leader needs every other member first: each one still to recruit
+  // must be possible at this point of the story (their story gates and
+  // routines; their level and where they stand right now aside).
+  const guild = (r.steps ?? []).flatMap((step) => step.done)
+    .map((check) => check.guild_complete).find((value) => value != null);
+  if (guild != null && !view.storyOnly) {
+    view.storyOnly = true;
+    const blocked = guildMembers(guild)
+      .filter((c) => c !== r.character && !recruited(c) && !gone(c))
+      .some((c) => { const member = entry(c); return !member || !available(member); });
+    view.storyOnly = false;
+    if (blocked) return false;
+  }
+  // A step that waits on the story (not the time of day or items) waits
+  // for it here too.
+  const step = currentStep(r);
+  const story = (step?.wait ?? []).filter((check) => STORY_KINDS.has(Object.keys(check)[0]));
+  return allHold(story, r.character);
+}
+
+// Whether someone a step needs can be recruited at this point of the story
+// (their story gates and routines, as for a guild's members).
+const asking = new Set();
+
+function possible(c) {
+  const r = entry(c);
+  if (!r || asking.has(c)) return false;
+  asking.add(c);
+  const was = view.storyOnly;
+  view.storyOnly = true;
+  try {
+    return available(r);
+  } finally {
+    view.storyOnly = was;
+    asking.delete(c);
+  }
+}
+
+// ---------------------------------------------------------------- words
+
+const nameOf = (c) => view.names.characters[c] || `#${c}`;
+const itemName = (i) => view.names.items[i] || `item ${i}`;
+const missionName = (n) => view.names.missions?.[n - 1] || `Thanos mission ${n}`;
+
+// "A", "A or B", "A, B or C".
+function orWords(parts) {
+  return parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} or ${parts.at(-1)}`;
+}
+
+// "A", "A and B", "A, B and C".
+function joinWords(parts) {
+  return parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+}
+
+function list(characters) {
+  const names = characters.map(nameOf);
+  if (names.length <= 3) return names.join(", ");
+  return `${names.length} people: ${names.join(", ")}`;
+}
+
+function routeWords(value) {
+  return value === view.data.route.human ? "The Human Path"
+    : value === view.data.route.nonhuman ? "The Nonhuman Path"
+    : "Pre-split";
+}
+
+function flagWords(first, count, value, op) {
+  if (first === view.data.route.flags[0]) {
+    return op === "!=" ? `Not on ${routeWords(value)}` : `On ${routeWords(value)}`;
+  }
+  if (first >= 7500 && first < 7600 && count === 2) {
+    const name = missionName((first - 7500) / 2 + 1);
+    if (op === "!=" && value === 0) return `${name} offered`;
+    const state = ["not offered", "on the list", "done", "removed"][value];
+    return `${name} ${op === "!=" ? "not " : ""}${state}`;
+  }
+  return null;
+}
+
+function words(check, self) {
+  const [kind, arg] = Object.entries(check)[0];
+  const story = view.data.checkpoints[arg];
+  switch (kind) {
+    case "flag": return story ?? null;
+    case "flag_clear": return story ? `Before: ${story}` : null;
+    case "flag_value": return flagWords(arg[0], arg[1], arg[2]);
+    case "flag_value_min": return flagWords(arg[0], arg[1], arg[2], ">=");
+    case "flag_value_compare": return flagWords(arg[0], arg[1], arg[3], arg[2]);
+    // Level 1 or lower always holds: nothing to say.
+    case "jack_level_vs_own":
+      return level(self) + arg <= 1 ? null
+        : `${nameOf(1)} at level ${level(self) + arg} or higher (now ${level(1)})`;
+    case "jack_level_vs":
+      return level(arg[0]) + arg[1] <= 1 ? null
+        : `${nameOf(1)} at level ${level(arg[0]) + arg[1]} or higher (now ${level(1)})`;
+    case "level": return arg[1] <= 1 ? null : `${nameOf(arg[0])} at level ${arg[1]} or higher (now ${level(arg[0])})`;
+    case "recruited": return `Recruit ${list(arg)}`;
+    case "not_recruited": return `${list(arg)} not recruited`;
+    case "guild_complete": {
+      const others = guildMembers(arg).filter((c) => c !== leaderOf(arg));
+      const done = others.filter(recruited).length;
+      return `Every other member of ${view.data.guilds[arg] ?? "the guild"} recruited (${done} / ${others.length})`;
+    }
+    case "missed": return `${list(arg)} missed`;
+    case "in_party": return `With ${nameOf(arg)} in your party`;
+    case "possible": return words({ recruited: [arg] }, self);
+    case "has_item": return `Carry ${arg[1]} × ${itemName(arg[0])} (have ${itemCount(arg[0])})`;
+    case "equipped": return `${itemName(arg)} equipped`;
+    case "spent":
+      return `Spent ${Math.min(eventValue(arg[0]), arg[1]).toLocaleString("en-US")} / ${arg[1].toLocaleString("en-US")} Dagols`;
+    case "records_bought": return `Bought ${bitCount(eventValue(arg[0]), arg[1])} / ${arg[1]} records`;
+    case "present": return `${nameOf(arg)} nearby`;
+    case "record_bit":
+      return arg[1] === "field_82" && arg[2] === 64
+        ? `${nameOf(arg[0])} at their spot for this (depends on the time of day)`
+        : null;
+    case "all": {
+      const parts = arg.map((inner) => words(inner, self)).filter((text) => text != null);
+      return parts.length ? parts.join(" and ") : null;
+    }
+    // The game's own bookkeeping (quest states, routines, either/ors, maps by
+    // number) means nothing to a player: not shown.
+    default: return null;
+  }
+}
+
+const plate = (map) => el("img", { class: "map-name", src: artUrl(`map/${map}.png`), alt: `map ${map}` });
+const clock = (seconds) =>
+  `${String(Math.floor(seconds / 3600) % 24).padStart(2, "0")}:${String(Math.floor(seconds / 60) % 60).padStart(2, "0")}`;
+
+// Where and when a step happens: " at [map], 17:10–19:00", one per window;
+// a whole-day window has no times.
+function placeAndTime(step) {
+  const parts = [];
+  step.at.forEach(([map, from, to], index) => {
+    const same = index > 0 && step.at[index - 1][0] === map;
+    if (same) parts.push(" / ");
+    else {
+      if (index) parts.push(" / ");
+      parts.push(" at ", plate(map));
+      if (step.again && index === 0) parts.push(" again on another day");
+      parts.push(", ");
+    }
+    if (!(from === 0 && to === 86400)) parts.push(`${clock(from)}–${clock(to)}`);
+    else parts.pop();
+  });
+  return parts;
+}
+
+// A step's text from its kind (talk, duel, give, ...) and place.
+function stepText(step) {
+  const at = step.at?.length ? placeAndTime(step) : [];
+  // Hand-written text: {at} takes the step's place and time, {map N} that
+  // map's name picture, {items N,...} those items' names ("A, B or C").
+  if (step.text) {
+    const parts = step.text.split(/(\{at\}|\{map \d+\}|\{items [\d,]+\})/).filter((part) => part !== "")
+      .map((part) => {
+        if (part === "{at}") return at;
+        if (/^\{map \d+\}$/.test(part)) return [plate(Number(part.slice(5, -1)))];
+        if (part.startsWith("{items ")) return [orWords(part.slice(7, -1).split(",").map((i) => itemName(Number(i))))];
+        return [part];
+      });
+    return el("span", {}, ...parts.flat());
+  }
+  if (step.mission != null && step.duel != null) {
+    return el("span", {}, `Take ${missionName(step.mission)} from Thanos and win the duel`, ...at);
+  }
+  if (step.mission != null) return el("span", {}, `Take ${missionName(step.mission)} from Thanos`, ...at);
+  if (step.missions) {
+    // The ones on his list now; between batches, every one still to finish.
+    const state = (n) => flagValue(7500 + 2 * (n - 1), 2);
+    const open = step.missions.filter((n) => state(n) === 1);
+    const shown = open.length ? open : step.missions.filter((n) => state(n) < 2);
+    return `Finish ${joinWords(shown.map(missionName))}`;
+  }
+  if (step.talk != null) return el("span", {}, `Talk to ${nameOf(step.talk)}`, ...at);
+  if (step.duel != null) return el("span", {}, `Talk to ${nameOf(step.duel)}`, ...at, " and win the duel");
+  if (step.give) return el("span", {}, `Give ${nameOf(step.give[0])} ${itemName(step.give[1])}`, ...at);
+  if (step.go != null) return el("span", {}, "Go to ", plate(step.go));
+  return "";
+}
+
+// ---------------------------------------------------------------- glyphs
+
+// The English disc's own glyphs for page text (art/font.json, art/font.png):
+// each glyph is a 32-texel cell drawn at half width, one em tall, placed by
+// its spacing-table advance. A character the font lacks keeps the page font.
+const font = { metrics: null };
+
+async function loadFont() {
+  if (view.names.build !== "usa") return;
+  try {
+    const response = await fetch(artUrl("font.json"));
+    if (!response.ok) return;
+    font.metrics = await response.json();
+    document.body.classList.add("glyph-font");
+    const { columns, rows } = font.metrics;
+    document.body.style.setProperty("--atlas-size", `${columns * 0.5}em ${rows}em`);
+    glyphs(document.body);
+  } catch {
+    // No glyphs: the page font stays.
+  }
+}
+
+function glyphWord(word) {
+  const span = el("span", { class: "gw", "aria-hidden": "true" });
+  const { glyphs: table, columns, cell } = font.metrics;
+  for (const ch of word) {
+    const glyph = table[ch];
+    if (!glyph) {
+      span.append(el("span", { class: "gx" }, ch));
+      continue;
+    }
+    const [index, advance] = glyph;
+    const cellBox = el("i");
+    cellBox.style.backgroundPosition = `${-(index % columns) * 0.5}em ${-Math.floor(index / columns)}em`;
+    const box = el("span", { class: "g" }, cellBox);
+    box.style.width = `${(advance / cell) * 0.5}em`;
+    span.append(box);
+  }
+  return span;
+}
+
+// Turns the text under `root` into glyphs, once per text node.
+function glyphs(root) {
+  if (!font.metrics) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (node) => (node.nodeValue.trim() && !node.parentElement.closest(".gl, script, style, .gx")
+      ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
+  });
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const node of nodes) {
+    const text = node.nodeValue;
+    const line = el("span", { class: "gl", "aria-label": text.trim() });
+    text.split(/(\s+)/).forEach((part) => {
+      if (!part) return;
+      line.append(/^\s+$/.test(part) ? el("span", { class: "gs" }) : glyphWord(part));
+    });
+    node.replaceWith(line);
+  }
+}
+
+// Sets an element's text only when it differs, so its glyphs are not rebuilt.
+function setText(node, text) {
+  if (node.dataset.text === text) return;
+  node.dataset.text = text;
+  node.textContent = text;
+}
+
+// ---------------------------------------------------------------- drawing
+
+function el(tag, attributes = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attributes)) {
+    if (key === "class") node.className = value;
+    else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else node.setAttribute(key, value);
+  }
+  node.append(...children.filter((child) => child != null));
+  return node;
+}
+
+// The face and name of a record, tagged so a portrait is fetched again only
+// when either changes.
+function portraitUrl(c) {
+  const bytes = record(c);
+  let hash = bytes[0x77] ?? 0;
+  for (let at = 0x2c; at < 0x4c; at++) hash = (hash * 31 + (bytes[at] ?? 0)) | 0;
+  return `${artUrl(`portrait/${c}.png`)}?v=${(hash >>> 0).toString(36)}`;
+}
+
+// Pictures already loaded, by address: redrawing reuses them instead of
+// loading them again.
+const pictures = new Map();
+
+function picture(src, attributes) {
+  let image = pictures.get(src);
+  if (!image) {
+    image = el("img", attributes);
+    image.addEventListener("load", () => image.setAttribute("data-loaded", ""));
+    image.src = src;
+    if (pictures.size > 600) pictures.clear();
+    pictures.set(src, image);
+  }
+  return image;
+}
+
+// Redraws a part of the page only when what it shows has changed.
+const shown = new Map();
+
+function changed(part, signature) {
+  if (shown.get(part) === signature) return false;
+  shown.set(part, signature);
+  return true;
+}
+
+function card(c) {
+  const image = picture(portraitUrl(c), { alt: nameOf(c) });
+  image.alt = nameOf(c);
+  const button = el("button", {
+    class: "card",
+    "data-character": c,
+    onclick: (event) => {
+      if (event.currentTarget.closest(".paused")) showTip(event);
+      else openDetail(c);
+    },
+  },
+    image, el("span", { class: "fallback" }, nameOf(c)));
+  return button;
+}
+
+function groupsOf(recruits) {
+  const missable = recruits.filter((r) => stillMissable(r));
+  const byGuild = new Map();
+  for (const r of recruits.filter((r) => !stillMissable(r))) {
+    const guild = guildOf(r.character);
+    if (!byGuild.has(guild)) byGuild.set(guild, []);
+    byGuild.get(guild).push(r);
+  }
+  const groups = [];
+  if (missable.length) groups.push(["Missable", missable]);
+  for (const guild of [...byGuild.keys()].sort((a, b) => a - b)) {
+    groups.push([view.data.guilds[guild] ?? "Others", byGuild.get(guild)]);
+  }
+  return groups;
+}
+
+// While a main story event runs, its scripts keep its number in event value
+// 3, and every daily routine selection stops early: nobody keeps a routine.
+function storyEvent() {
+  const value = view.state?.values?.[3] ?? 0;
+  return value > 0 && value < 1000 ? value : 0;
+}
+
+function drawRecruits() {
+  const page = document.getElementById("recruits");
+  // During a story event nobody has a routine: the list shows who can be
+  // recruited once it ends, greyed out.
+  const paused = storyEvent() !== 0;
+  let ready;
+  if (!paused) {
+    ready = view.data.recruits.filter(available);
+    view.beforeEvent = ready.map((r) => r.character);
+  } else if (view.beforeEvent) {
+    // People are moved about while it runs: the list stays as it stood
+    // before it began, less anyone recruited or missed since.
+    ready = view.beforeEvent.map(entry).filter((r) => !recruited(r.character) && !missed(r) && !gone(r.character));
+  } else {
+    view.ignoreRoutines = true;
+    ready = view.data.recruits.filter(available);
+    view.ignoreRoutines = false;
+  }
+  // Before the split: only those who stay on the path the filter picks.
+  if (view.side !== "all" && !isSplit()) {
+    const leaving = view.data.route[`leave_on_${view.side}_path`];
+    ready = ready.filter((r) => !leaving.includes(r.character));
+  }
+  const groups = groupsOf(ready);
+  const signature = JSON.stringify([view.names.characters.length, paused, view.side, groups.map(([title, members]) =>
+    [title, members.map((r) => portraitUrl(r.character))])]);
+  if (!changed("recruits", signature)) return;
+  page.classList.toggle("paused", paused);
+  page.replaceChildren(...groups.map(([title, members]) => el("div", { class: "group" },
+    el("h2", {}, title),
+    el("div", { class: "cards" }, ...members.map((r) => card(r.character))))));
+}
+
+const PAUSED_TIP = "A story event is in progress";
+
+function showTip(event, text = PAUSED_TIP) {
+  const tip = document.getElementById("tip");
+  tip.replaceChildren(text);
+  glyphs(tip);
+  tip.style.left = `${event.pageX}px`;
+  tip.style.top = `${event.pageY}px`;
+  tip.hidden = false;
+  // Kept inside the window's width (near an edge on a phone).
+  const box = tip.getBoundingClientRect();
+  const shift = Math.max(8 - box.left, 0) - Math.max(box.right - (window.innerWidth - 8), 0);
+  if (shift) tip.style.left = `${event.pageX + shift}px`;
+  clearTimeout(showTip.timer);
+  showTip.timer = setTimeout(() => { tip.hidden = true; }, 2500);
+}
+
+function drawMissed() {
+  const page = document.getElementById("missed");
+  const lost = view.data.recruits.filter(missed);
+  const tab = document.querySelector('[data-tab="missed"]');
+  setText(tab, lost.length ? `Missed (${lost.length})` : "Missed");
+  // The tab shows only once someone has been missed.
+  tab.hidden = !lost.length;
+  if (!lost.length && view.tab === "missed") showTab("recruits");
+  // Opens again whenever someone new is missed.
+  const opened = view.missedSeen != null && lost.length > view.missedSeen;
+  view.missedSeen = lost.length;
+  if (opened && view.tab !== "missed") showTab("missed");
+  if (!changed("missed", JSON.stringify([view.names.characters.length, lost.map((r) => portraitUrl(r.character))]))) return;
+  page.replaceChildren(lost.length
+    ? el("div", { class: "group" }, el("h2", {}, "Missed"),
+      el("div", { class: "cards" }, ...lost.map((r) => card(r.character))))
+    : el("p", { class: "empty" }, "Nobody has been missed."));
+}
+
+function drawTop() {
+  const connection = document.getElementById("connection");
+  const where = document.getElementById("where");
+  const counts = document.getElementById("counts");
+  const lead = document.getElementById("lead-card");
+  if (!view.connected) {
+    setText(connection, "Waiting for the game…");
+  } else if (!view.state) {
+    setText(connection, "No game loaded");
+  } else {
+    // In game the character card names the current character.
+    setText(connection, "");
+  }
+  connection.hidden = view.connected && view.state != null;
+  sideFilter();
+  if (!view.state) {
+    shown.delete("where");
+    where.textContent = "";
+    setText(counts, "");
+    lead.removeAttribute("src");
+    return;
+  }
+  const total = view.data.recruits.length;
+  // Friend book entries: everyone who ever joined, kept across New Game+.
+  const have = view.data.recruits.filter((r) => inFriendBook(r.character)).length;
+  const path = routeWords(route());
+  if (changed("where", `${view.state.map}|${path}`)) {
+    where.replaceChildren(...(view.state.map != null
+      ? [picture(artUrl(`map/${view.state.map}.png`), { class: "map-name", alt: "" })]
+      : []), el("span", {}, path));
+  }
+  setText(counts, `Recruited ${have} / ${total}`);
+  const url = portraitUrl(view.state.current_character);
+  if (lead.getAttribute("src") !== url) lead.src = url;
+}
+
+function draw() {
+  if (!view.data) return;
+  drawTop();
+  if (!view.state) {
+    shown.delete("recruits");
+    shown.delete("missed");
+    document.getElementById("recruits").replaceChildren();
+    document.getElementById("missed").replaceChildren();
+    const missedTab = document.querySelector('[data-tab="missed"]');
+    missedTab.hidden = true;
+    if (view.tab === "missed") showTab("recruits");
+    if (view.open != null) closeDetail();
+    document.getElementById("tip").hidden = true;
+    drawMap();
+    return;
+  }
+  drawRecruits();
+  drawMissed();
+  // Someone who left at the route split is not shown at all.
+  if (view.open != null) {
+    if (gone(view.open)) closeDetail();
+    else openDetail(view.open);
+  }
+  drawMap();
+  glyphs(document.body);
+}
+
+// A requirement: struck through once it holds, still to do otherwise.
+// Whether a requirement line shows as met. A `possible` check reads
+// "Recruit {name}" and lists the recruit while they can still join, but its
+// line is met only once they have.
+function met(check, c) {
+  const kind = Object.keys(check)[0];
+  return kind === "possible" ? recruited(check.possible) : holds(check, c);
+}
+
+function checkItem(check, c) {
+  const ok = met(check, c);
+  return el("li", { class: ok ? "ok" : "" }, el("span", { class: "line" }, words(check, c)));
+}
+
+function openDetail(c) {
+  view.open = c;
+  const r = entry(c);
+  const body = [];
+  const gates = r.gates.length ? r.gates : [[]];
+  const best = gates.find((gate) => allHold(gate, c)) ?? gates[0];
+  if (recruited(c)) body.push(el("p", {}, "Recruited."));
+  else if (missed(r)) body.push(el("p", {}, "Missed."));
+  // Routines and story points already passed say nothing the list doesn't.
+  const shown = best.filter((check) => {
+    const kind = Object.keys(check)[0];
+    return words(check, c) != null && !(STORY_KINDS.has(kind) && holds(check, c));
+  });
+  if (shown.length) {
+    body.push(el("h3", {}, "Requirements"),
+      el("ul", { class: "checks" }, ...shown.map((check) => checkItem(check, c))));
+  }
+  const steps = shownSteps(r);
+  if (steps.length) {
+    const finished = steps.map((step) => allHold(step.done, c));
+    body.push(el("h3", {}, "Steps"), el("ol", { class: "steps" }, ...steps.map((step, index) => {
+      // A step waits for the unfinished steps before it (steps marked
+      // `any_order` not for each other) and for its own wait checks.
+      const turn = !steps.slice(0, index).some((before, at) =>
+        !finished[at] && !(step.any_order && before.any_order));
+      // With a place and time shown, the time-of-day spot check says nothing more.
+      const waits = (step.wait ?? []).filter((check) =>
+        words(check, c) != null && !(step.at && Object.keys(check)[0] === "record_bit"));
+      const ready = turn && waits.every((check) => holds(check, c));
+      const parts = [];
+      waits.forEach((check, at) => {
+        if (at) parts.push(" · ");
+        parts.push(el("span", { class: met(check, c) ? "struck" : "" }, words(check, c)));
+      });
+      const wait = !finished[index] && turn && waits.length ? el("span", { class: "wait" }, ...parts) : null;
+      const state = finished[index] ? "done" : ready ? "now" : "later";
+      // A picture of where the step happens, full size on a click.
+      const image = step.image
+        ? el("a", { class: "step-image", href: `steps/${step.image}.webp`, target: "_blank" },
+          el("img", { src: `steps/${step.image}.webp`, alt: "", loading: "lazy" }))
+        : null;
+      // The right answer to each question the step can ask.
+      const answers = step.answers
+        ? el("div", { class: "answers" }, el("h4", {}, "Answers"),
+          el("ul", {}, ...step.answers.map(([question, answer]) => el("li", {}, `${question}: ${answer}`))))
+        : null;
+      return el("li", { class: state }, el("span", { class: "line" }, stepText(step)), wait, image, answers);
+    })));
+  } else {
+    const talk = ((r.talk ?? [])[gates.indexOf(best)] ?? []).filter((check) => words(check, c) != null);
+    if (talk.length) {
+      body.push(el("h3", {}, "When you talk to them"),
+        el("ul", { class: "checks" }, ...talk.map((check) => checkItem(check, c))));
+    }
+  }
+  const map = view.state.person_maps[c];
+  if (map) {
+    body.push(el("p", { class: "where" }, "Now at ",
+      el("img", { class: "map-name", src: artUrl(`map/${map}.png`), alt: `map ${map}` })));
+  }
+  const signature = `${c}|${body.map((node) => node.outerHTML).join("")}`;
+  if (!changed("detail", signature)) return;
+  setText(document.getElementById("detail-name"), nameOf(c));
+  const image = document.getElementById("detail-card");
+  if (image.getAttribute("src") !== portraitUrl(c)) image.src = portraitUrl(c);
+  document.getElementById("detail-body").replaceChildren(...body);
+  // In the disc's glyphs from the start, not at the next game update.
+  glyphs(document.getElementById("detail"));
+  document.getElementById("detail").hidden = false;
+}
+
+function closeDetail() {
+  view.open = null;
+  shown.delete("detail");
+  document.getElementById("detail").hidden = true;
+}
+
+// The pre-split path filter: on the Recruit tab, before the split.
+function sideFilter() {
+  document.getElementById("side-filter").hidden = !view.state || isSplit() || view.tab !== "recruits";
+}
+
+function showTab(name) {
+  view.tab = name;
+  if (view.data) sideFilter();
+  for (const tab of document.querySelectorAll(".tab")) {
+    if (tab.dataset.tab === name) tab.setAttribute("aria-current", "page");
+    else tab.removeAttribute("aria-current");
+  }
+  for (const page of document.querySelectorAll(".page")) page.hidden = page.id !== name;
+  drawMap();
+}
+
+// ---------------------------------------------------------------- map
+
+// Floor plans by map number, as the game serves them (null: none).
+const floors = new Map();
+// Characters with no body on the map: the Event Watcher.
+const UNSEEN = new Set([265]);
+const faces = new Map();
+
+function floorOf(map) {
+  if (!floors.has(map)) {
+    floors.set(map, undefined);
+    fetch(artUrl(`floor/${map}.json`))
+      .then((response) => (response.ok ? response.json() : null))
+      .catch(() => null)
+      .then((data) => {
+        floors.set(map, data);
+        drawMap();
+      });
+  }
+  return floors.get(map);
+}
+
+// A character's face: the left square of their portrait.
+function faceOf(c) {
+  const url = portraitUrl(c);
+  let face = faces.get(c);
+  if (!face || face.url !== url) {
+    face = { url, image: new Image(), ready: false };
+    face.image.onload = () => {
+      face.ready = true;
+      drawMap();
+    };
+    face.image.src = url;
+    faces.set(c, face);
+  }
+  return face.ready ? face.image : null;
+}
+
+// Characters glide between the feed's position updates (a few a second) over
+// the time the last update took, instead of jumping; a step longer than a
+// fifth of the map, or a new map, places them at once.
+const motion = { map: null, last: 0, interval: 100, actors: new Map(), span: 0 };
+
+function noteActors() {
+  const now = performance.now();
+  if (view.state?.map !== motion.map) {
+    motion.map = view.state?.map ?? null;
+    motion.actors.clear();
+  } else if (motion.last) {
+    motion.interval = Math.min(250, Math.max(40, now - motion.last));
+  }
+  motion.last = now;
+  const seen = new Set();
+  for (const [c, x, z] of view.state?.actors ?? []) {
+    seen.add(c);
+    const was = motion.actors.get(c);
+    const [fx, fz] = was ? glide(was, now) : [x, z];
+    const far = motion.span && Math.hypot(x - fx, z - fz) > motion.span / 5;
+    motion.actors.set(c, far || !was
+      ? { fx: x, fz: z, tx: x, tz: z, t0: now, dur: 0 }
+      : { fx, fz, tx: x, tz: z, t0: now, dur: motion.interval });
+  }
+  for (const c of motion.actors.keys()) if (!seen.has(c)) motion.actors.delete(c);
+}
+
+function glide(m, now) {
+  const k = m.dur ? Math.min(1, (now - m.t0) / m.dur) : 1;
+  return [m.fx + (m.tx - m.fx) * k, m.fz + (m.tz - m.fz) * k];
+}
+
+let mapPending = false;
+function redrawMap() {
+  if (mapPending) return;
+  mapPending = true;
+  requestAnimationFrame(() => {
+    mapPending = false;
+    drawMap();
+  });
+}
+
+function drawMap() {
+  const canvas = document.getElementById("map-canvas");
+  if (!canvas || view.tab !== "map") return;
+  const map = view.state?.map;
+  const floor = map != null ? floorOf(map) : null;
+  const width = canvas.parentElement.clientWidth;
+  if (!floor || !width) {
+    canvas.height = 0;
+    return;
+  }
+  // As the debug build's landscape line view draws it: every group's wall
+  // lines at the group's position now (the feed's `landscape`; at rest
+  // before it arrives), groups switched off left out, fitted to the lines,
+  // +z up.
+  const live = view.state.landscape ?? [];
+  const lines = [];
+  floor.groups.forEach((group, index) => {
+    const state = live[index];
+    const off = state ? (state[0] & 0x8000) !== 0 : group.off;
+    if (off) return;
+    const [ox, oz] = state ? [state[1], state[2]] : group.origin;
+    const e = group.edges;
+    for (let i = 0; i + 3 < e.length; i += 4) lines.push([e[i] + ox, e[i + 1] + oz, e[i + 2] + ox, e[i + 3] + oz]);
+  });
+  if (!lines.length) {
+    canvas.height = 0;
+    return;
+  }
+  // `top` is the largest z (drawn at the top), `bottom` the smallest.
+  let [left, top, right, bottom] = [Infinity, -Infinity, -Infinity, Infinity];
+  for (const [x1, z1, x2, z2] of lines) {
+    left = Math.min(left, x1, x2);
+    right = Math.max(right, x1, x2);
+    top = Math.max(top, z1, z2);
+    bottom = Math.min(bottom, z1, z2);
+  }
+  const pad = 24;
+  const scale = Math.min((width - 2 * pad) / Math.max(right - left, 1),
+    (window.innerHeight * 0.75 - 2 * pad) / Math.max(top - bottom, 1));
+  const height = (top - bottom) * scale + 2 * pad;
+  motion.span = Math.max(right - left, top - bottom);
+  const ratio = window.devicePixelRatio || 1;
+  // Resized only when the size changes: a resize clears the canvas and is
+  // slow, and the map redraws every frame while characters move.
+  const [pixelWidth, pixelHeight] = [Math.round(width * ratio), Math.round(height * ratio)];
+  if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+    canvas.width = pixelWidth;
+    canvas.height = pixelHeight;
+    canvas.style.height = `${height}px`;
+  }
+  const g = canvas.getContext("2d");
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, canvas.width, canvas.height);
+  g.setTransform(ratio, 0, 0, ratio, 0, 0);
+  const at = (x, z) => [pad + (x - left) * scale, pad + (top - z) * scale];
+  g.strokeStyle = "rgba(47, 33, 19, 0.85)";
+  g.lineWidth = 2;
+  g.lineCap = "round";
+  g.beginPath();
+  for (const [x1, z1, x2, z2] of lines) {
+    g.moveTo(...at(x1, z1));
+    g.lineTo(...at(x2, z2));
+  }
+  g.stroke();
+  // Items at their objects: filled while there, hollow once taken (the
+  // script's flag pair reads 3).
+  // Marker sizes follow the map's width (smaller on a phone).
+  const unit = Math.max(0.6, Math.min(1, width / 700));
+  view.mapMarks = [];
+  for (const item of view.items?.[map] ?? []) {
+    const spot = floor.objects?.[item.object];
+    if (!spot) continue;
+    const [px, py] = at(spot[0], spot[1]);
+    const taken = flagValue(item.flag[0], item.flag[1]) === 3;
+    const d = 7 * unit;
+    g.beginPath();
+    g.moveTo(px, py - d);
+    g.lineTo(px + d, py);
+    g.lineTo(px, py + d);
+    g.lineTo(px - d, py);
+    g.closePath();
+    g.lineWidth = 2;
+    g.strokeStyle = taken ? "rgba(47, 33, 19, 0.35)" : "rgba(47, 33, 19, 0.95)";
+    g.fillStyle = "rgba(196, 150, 40, 0.95)";
+    if (!taken) g.fill();
+    g.stroke();
+    view.mapMarks.push({ px, py, r: d + 4, title: item.items.map(itemName).join(", ") });
+  }
+  // Characters: a face where they have a portrait, else a dot; Jack last.
+  // Characters only: the numbered people with a record (objects, monsters
+  // and script actors are numbered above them).
+  const actors = (view.state.actors ?? []).filter(([c]) => c < view.state.records.length && !UNSEEN.has(c));
+  const lead = view.state.current_character;
+  actors.sort(([a], [b]) => (a === lead) - (b === lead));
+  const now = performance.now();
+  let moving = false;
+  for (const [c, rawX, rawZ] of actors) {
+    const m = motion.actors.get(c);
+    const [x, z] = m ? glide(m, now) : [rawX, rawZ];
+    if (m && now < m.t0 + m.dur) moving = true;
+    const [px, py] = at(x, z);
+    const size = (c === lead ? 34 : 26) * unit;
+    const face = c < view.state.records.length ? faceOf(c) : null;
+    if (face) {
+      g.save();
+      g.beginPath();
+      g.arc(px, py, size / 2, 0, Math.PI * 2);
+      g.clip();
+      const side = face.naturalHeight;
+      g.drawImage(face, 0, 0, side * 0.92, side, px - size / 2, py - size / 2, size, size);
+      g.restore();
+      g.lineWidth = c === lead ? 3 : 2;
+      g.strokeStyle = c === lead ? "rgba(140, 40, 20, 0.95)" : "rgba(47, 33, 19, 0.9)";
+      g.beginPath();
+      g.arc(px, py, size / 2, 0, Math.PI * 2);
+      g.stroke();
+    } else {
+      g.fillStyle = "rgba(47, 33, 19, 0.85)";
+      g.beginPath();
+      g.arc(px, py, 5, 0, Math.PI * 2);
+      g.fill();
+    }
+    view.mapMarks.push({ px, py, r: face ? size / 2 : 6, title: view.names.characters[c] ? nameOf(c) : "" });
+  }
+  if (moving) redrawMap();
+}
+
+// The marker under a point of the map canvas.
+function mapMarkAt(event) {
+  const box = event.currentTarget.getBoundingClientRect();
+  const x = event.clientX - box.left;
+  const y = event.clientY - box.top;
+  return (view.mapMarks ?? []).findLast((m) => (m.px - x) ** 2 + (m.py - y) ** 2 <= (m.r + 4) ** 2);
+}
+
+// A character's or item's name on hover, or on a tap (no hover on a phone).
+function mapHover(event) {
+  event.currentTarget.title = mapMarkAt(event)?.title ?? "";
+}
+
+function mapTap(event) {
+  const title = mapMarkAt(event)?.title;
+  if (title) showTip(event, title);
+}
+
+// ---------------------------------------------------------------- feed
+
+function applyChange(change) {
+  for (const [key, value] of Object.entries(change)) {
+    if (Array.isArray(view.state[key]) && value && typeof value === "object" && !Array.isArray(value)) {
+      for (const [index, entryValue] of Object.entries(value)) {
+        view.state[key][Number(index)] = entryValue;
+        if (key === "records") view.bytes.delete(Number(index));
+      }
+    } else {
+      view.state[key] = value;
+    }
+  }
+}
+
+let pending = false;
+function redraw() {
+  if (pending) return;
+  pending = true;
+  requestAnimationFrame(() => {
+    pending = false;
+    draw();
+  });
+}
+
+// The feed: the game's Server-Sent Events in a browser; in the app, the same
+// messages as `feed` events from the app's connection to the game.
+function feedSource() {
+  if (!app) return new EventSource("feed");
+  const handlers = {};
+  app.event.listen("feed", ({ payload }) => {
+    for (const handler of handlers[payload.kind] ?? []) handler({ data: payload.data });
+  }).then(() => app.core.invoke("feed_start"));
+  return { addEventListener: (kind, handler) => (handlers[kind] ??= []).push(handler) };
+}
+
+function connect() {
+  const feed = feedSource();
+  feed.addEventListener("hello", () => {
+    view.connected = true;
+    redraw();
+  });
+  feed.addEventListener("state", (event) => {
+    view.state = JSON.parse(event.data);
+    view.bytes.clear();
+    noteActors();
+    // Names come from the disc; a page opened before one was loaded asks again.
+    if (view.state && !view.names.characters.length) loadNames().then(redraw);
+    redraw();
+  });
+  feed.addEventListener("change", (event) => {
+    if (!view.state) return;
+    const change = JSON.parse(event.data);
+    // The world clock and event values move every tick; they redraw nothing,
+    // except value 3, the running story event.
+    const quiet = Object.keys(change).every((key) => key === "clock" || key === "actors" || key === "landscape"
+      || (key === "values" && !Object.hasOwn(change.values, "3")));
+    applyChange(change);
+    if (Object.hasOwn(change, "actors") || Object.hasOwn(change, "map")) noteActors();
+    if (!quiet) redraw();
+    // Moving characters redraw the map alone.
+    else if (Object.hasOwn(change, "actors") || Object.hasOwn(change, "landscape")) redrawMap();
+  });
+  // The game closed: nothing it showed holds any more. The feed reconnects
+  // on its own when the game runs again.
+  feed.addEventListener("error", () => {
+    view.connected = false;
+    view.state = null;
+    view.missedSeen = null;
+    redraw();
+  });
+}
+
+async function loadNames() {
+  try {
+    const response = await fetch(artUrl("names.json"));
+    if (response.ok) view.names = await response.json();
+  } catch {
+    // No disc yet: the next state asks again.
+  }
+  if (!font.metrics) await loadFont();
+}
+
+const STYLE_ART = { back: "back.png", font: "font.png", tab0: "tab/0.png", tab1: "tab/1.png", tab2: "tab/2.png",
+  tab0on: "tab/0-on.png", tab1on: "tab/1-on.png", tab2on: "tab/2-on.png" };
+
+async function start() {
+  if (app) {
+    for (const [name, path] of Object.entries(STYLE_ART)) {
+      document.documentElement.style.setProperty(`--art-${name}`, `url("${artUrl(path)}")`);
+    }
+  }
+  for (const tab of document.querySelectorAll(".tab")) {
+    tab.addEventListener("click", () => showTab(tab.dataset.tab));
+  }
+  document.getElementById("detail-close").addEventListener("click", closeDetail);
+  document.getElementById("map-canvas").addEventListener("mousemove", mapHover);
+  document.getElementById("map-canvas").addEventListener("click", mapTap);
+  window.addEventListener("resize", () => drawMap());
+  document.getElementById("detail").addEventListener("click", (event) => {
+    if (event.target.id === "detail") closeDetail();
+  });
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest(".card, #map-canvas")) document.getElementById("tip").hidden = true;
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeDetail();
+  });
+  // The pre-split path filter, remembered in this browser.
+  try {
+    view.side = localStorage.getItem("side") ?? "all";
+  } catch {
+    view.side = "all";
+  }
+  for (const radio of document.querySelectorAll('input[name="side"]')) {
+    radio.checked = radio.value === view.side;
+    radio.addEventListener("change", () => {
+      view.side = radio.value;
+      try {
+        localStorage.setItem("side", view.side);
+      } catch {
+        // Not remembered: the filter still applies for this visit.
+      }
+      draw();
+    });
+  }
+  view.data = await fetch("data/recruits.json").then((response) => response.json());
+  // The items each map's scripts give (chests, pots, crates), by map.
+  view.items = await fetch("data/items.json").then((response) => (response.ok ? response.json() : {}))
+    .catch(() => ({}));
+  showTab("recruits");
+  connect();
+  draw();
+  // The first names request reads the disc's art; the feed does not wait.
+  loadNames().then(redraw);
+}
+
+start();

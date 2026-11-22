@@ -1,0 +1,305 @@
+/* The camp menu's look: its own parchment (served by the game from the disc),
+   and dark ink lettering. */
+:root {
+  /* The game's art; the app points these at its own art scheme. */
+  --art-back: url("art/back.png");
+  --art-font: url("art/font.png");
+  --art-tab0: url("art/tab/0.png");
+  --art-tab1: url("art/tab/1.png");
+  --art-tab2: url("art/tab/2.png");
+  --art-tab0on: url("art/tab/0-on.png");
+  --art-tab1on: url("art/tab/1-on.png");
+  --art-tab2on: url("art/tab/2-on.png");
+
+  --ink: #2f2113;
+  --ink-soft: #5a4630;
+  --ink-faint: rgba(47, 33, 19, 0.45);
+  --rule: rgba(60, 40, 20, 0.55);
+  --plate: rgba(120, 92, 46, 0.16);
+  --plate-edge: rgba(80, 58, 26, 0.45);
+  --done: #4d6b1f;
+  --missing: #8a2d17;
+  --parchment: #c8b07a;
+  --hand: "Tekton Pro", "TektonPro-Bold", "Tekton", sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; min-height: 100%; }
+
+body {
+  /* One parchment scaled to the window: its edges do not tile cleanly. */
+  background: var(--parchment) var(--art-back) center / cover no-repeat fixed;
+  color: var(--ink);
+  font-family: var(--hand);
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+button { font: inherit; color: inherit; }
+
+.sheet {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  grid-template-areas: "tabs top" "tabs main";
+  gap: 8px 28px;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 20px 24px 48px 0;
+}
+
+.tabs {
+  grid-area: tabs;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  padding-top: 120px;
+  --s: 1.5;
+}
+
+/* The camp menu's tab plates (served by the game from the disc), whole: the
+   box shows their right part, the rest runs off the page's edge as off the
+   screen's in the camp. The open tab is the focused plate, stepped out. */
+.tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(81px * var(--s));
+  height: calc(56px * var(--s));
+  margin-bottom: calc(-2px * var(--s));
+  padding: calc(6px * var(--s)) calc(10px * var(--s)) 0 0;
+  border: 0;
+  background: var(--art-tab0) right center / auto 100% no-repeat;
+  font-size: 22px;
+  cursor: pointer;
+}
+.tab[hidden] { display: none; }
+.tab[data-tab="missed"] { background-image: var(--art-tab1); }
+.tab[data-tab="map"] { background-image: var(--art-tab2); }
+
+.tab[aria-current="page"] { width: calc(97px * var(--s)); background-image: var(--art-tab0on); }
+.tab[data-tab="missed"][aria-current="page"] { background-image: var(--art-tab1on); }
+.tab[data-tab="map"][aria-current="page"] { background-image: var(--art-tab2on); }
+
+.tab:focus-visible { outline: 2px dashed var(--ink-soft); outline-offset: 2px; }
+
+.top {
+  grid-area: top;
+  min-height: 120px;
+}
+
+.status .line { font-size: 20px; }
+.status #connection { font-size: 26px; }
+
+.lead-card { display: block; height: 80px; width: auto; margin: 2px 0 6px; }
+.lead-card:not([src]) { display: none; }
+
+.side-filter { display: flex; gap: 18px; margin-top: 6px; }
+.side-filter[hidden] { display: none; }
+.side-filter label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.side-filter input { accent-color: var(--ink-soft); margin: 0; }
+
+main { grid-area: main; min-width: 0; }
+
+.group { margin: 18px 0 28px; }
+
+.group h2 {
+  margin: 0 0 10px;
+  font-size: 26px;
+  font-weight: normal;
+  display: inline-block;
+  padding: 0 40px 2px 0;
+  border-bottom: 3px solid var(--rule);
+}
+
+.group .note { color: var(--ink-soft); font-size: 16px; margin: -4px 0 10px; }
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 6px 18px;
+}
+
+.card {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+}
+
+.card img { display: block; height: 72px; width: auto; max-width: 100%; }
+
+.card .fallback {
+  position: absolute;
+  left: 84px;
+  top: 4px;
+  font-size: 20px;
+}
+
+.card img[data-loaded] + .fallback { display: none; }
+
+.card:focus-visible { outline: 2px dashed var(--ink-soft); outline-offset: 2px; }
+
+.empty { color: var(--ink-soft); font-size: 20px; }
+
+details.missed-list summary { cursor: pointer; font-size: 24px; }
+
+.map-name { display: block; height: 30px; width: auto; }
+
+.where .map-name, .steps .map-name { display: inline-block; vertical-align: middle; }
+
+.detail {
+  position: fixed;
+  inset: 0;
+  background: rgba(30, 20, 8, 0.45);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow-y: auto;
+  padding: 40px 16px;
+  z-index: 10;
+}
+
+.detail[hidden] { display: none; }
+
+.detail-sheet {
+  position: relative;
+  width: min(760px, 100%);
+  padding: 28px 32px 32px;
+  background: var(--parchment) var(--art-back) center / cover no-repeat;
+  border-top: 5px solid var(--plate-edge);
+  box-shadow: 0 10px 40px rgba(20, 12, 4, 0.5);
+}
+
+.detail-card { height: 120px; width: auto; display: block; }
+
+.detail h2 { font-weight: normal; font-size: 30px; margin: 14px 0 6px; }
+
+.detail h3 {
+  font-weight: normal;
+  font-size: 22px;
+  margin: 18px 0 6px;
+  display: inline-block;
+  padding-right: 30px;
+  border-bottom: 2px solid var(--rule);
+}
+
+.close {
+  position: absolute;
+  right: 22px;
+  top: 16px;
+  border: 0;
+  background: none;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.checks { list-style: none; margin: 0; padding: 0; }
+
+.checks li { padding: 3px 0 3px 30px; position: relative; }
+
+.checks li::before {
+  position: absolute;
+  left: 4px;
+  content: "\2715";
+  color: var(--missing);
+}
+
+.checks li.ok::before { content: none; }
+.checks li.ok { opacity: 0.55; }
+.checks li:not(.ok) { font-weight: bold; }
+
+.steps { margin: 0; padding-left: 26px; }
+.steps li { padding: 3px 0; }
+.steps li.done { opacity: 0.55; }
+.steps li.now { font-weight: bold; }
+.steps li.later { opacity: 0.4; }
+.steps .wait { display: block; font-size: 15px; color: var(--ink-soft); }
+.steps .step-image { display: block; margin: 6px 0 4px; }
+.steps .answers { margin: 4px 0 2px; font-size: 15px; color: var(--ink-soft); }
+.steps .answers h4 { margin: 4px 0 2px; font-size: 15px; }
+.steps .answers ul { margin: 0; padding-left: 18px; }
+.steps .step-image img { display: block; max-width: 100%; max-height: 260px; border: 2px solid var(--plate-edge); }
+
+.where { color: var(--ink-soft); }
+
+/* The current map from above: its floor in ink, characters on it. */
+#map canvas { display: block; width: 100%; }
+
+/* Struck through: done steps, met requirements and wait checks. A drawn line,
+   since the disc glyphs are pictures text decoration does not cross. */
+.steps li.done > .line, .checks li.ok > .line, .wait .struck {
+  background: linear-gradient(currentColor, currentColor) 0 55% / 100% 2px no-repeat;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Bold for the disc glyphs: each glyph drawn again a hair to the right. */
+.glyph-font .steps li.now .g > i,
+.glyph-font .checks li:not(.ok) .g > i { filter: drop-shadow(0.035em 0 0 var(--ink)); }
+
+@media (max-width: 760px) {
+  .sheet {
+    grid-template-columns: 1fr;
+    grid-template-areas: "top" "tabs" "main";
+    padding: 12px 16px 40px;
+  }
+  /* In a row each plate is shown whole. */
+  .tabs { flex-direction: row; gap: 4px; padding-top: 0; --s: 0.82; }
+  .tab,
+  .tab[aria-current="page"] {
+    width: calc(134px * var(--s));
+    margin-bottom: 0;
+    padding: calc(6px * var(--s)) 0 0 calc(6px * var(--s));
+    background-size: 100% 100%;
+    font-size: 18px;
+  }
+  .top { min-height: 0; }
+  .lead-card { max-width: 100%; }
+  .cards { grid-template-columns: 1fr; }
+  .lead-card { height: 56px; }
+  .detail { padding: 16px 8px; }
+  .detail-sheet { padding: 20px 16px 24px; }
+}
+
+/* Page text in the English disc's glyphs (see glyphs() in tracker.js). */
+.glyph-font .gl { white-space: normal; font-size: 1.6em; line-height: 1.1; }
+.glyph-font .gw { display: inline-block; white-space: nowrap; }
+.glyph-font .g {
+  display: inline-block;
+  position: relative;
+  height: 1em;
+  vertical-align: -0.25em;
+}
+.glyph-font .g > i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0.5em;
+  height: 1em;
+  background: var(--art-font) no-repeat;
+  background-size: var(--atlas-size);
+  image-rendering: auto;
+}
+.glyph-font .gs { display: inline-block; width: 0.25em; }
+
+/* Recruiting paused by a story event. */
+#recruits.paused .card { filter: grayscale(1); opacity: 0.45; }
+
+.tip {
+  position: absolute;
+  z-index: 20;
+  transform: translate(-50%, -130%);
+  padding: 6px 14px;
+  background: var(--parchment) var(--art-back) center / cover no-repeat;
+  border-top: 3px solid var(--plate-edge);
+  box-shadow: 0 4px 14px rgba(20, 12, 4, 0.45);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tip[hidden] { display: none; }

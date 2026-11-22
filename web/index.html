@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lycoris Tracker</title>
+<link rel="stylesheet" href="tracker.css">
+</head>
+<body>
+<div class="sheet">
+  <nav class="tabs" aria-label="Sections">
+    <button class="tab" data-tab="recruits" aria-current="page">Recruit</button>
+    <button class="tab" data-tab="missed" hidden>Missed</button>
+    <button class="tab" data-tab="map">Map</button>
+  </nav>
+  <header class="top">
+    <div class="status">
+      <div class="line" id="connection">Waiting for the game&hellip;</div>
+      <img class="lead-card" id="lead-card" alt="">
+      <div class="line" id="where"></div>
+      <div class="line" id="counts"></div>
+      <div class="line side-filter" id="side-filter" role="radiogroup" aria-label="Path" hidden>
+        <label><input type="radio" name="side" value="all" checked> All</label>
+        <label><input type="radio" name="side" value="human"> Humans</label>
+        <label><input type="radio" name="side" value="nonhuman"> Nonhumans</label>
+      </div>
+    </div>
+  </header>
+  <main>
+    <section id="recruits" class="page"></section>
+    <section id="missed" class="page" hidden></section>
+    <section id="map" class="page" hidden><canvas id="map-canvas"></canvas></section>
+  </main>
+</div>
+<div class="detail" id="detail" hidden>
+  <div class="detail-sheet" role="dialog" aria-modal="true" aria-labelledby="detail-name">
+    <button class="close" id="detail-close" aria-label="Close">End</button>
+    <img class="detail-card" id="detail-card" alt="">
+    <h2 id="detail-name"></h2>
+    <div id="detail-body"></div>
+  </div>
+</div>
+<div class="tip" id="tip" role="status" hidden></div>
+<script src="tracker.js"></script>
+</body>
+</html>
