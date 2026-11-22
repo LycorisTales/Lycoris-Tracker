@@ -906,15 +906,16 @@ const motion = { map: null, last: 0, interval: 100, actors: new Map(), span: 0 }
 // (several enemies of a kind share their number), in the feed's order.
 function keyedActors() {
   const count = new Map();
-  return (view.state?.actors ?? []).map(([c, x, z]) => {
+  return (view.state?.actors ?? []).map(([c, x, z, encounter = 0]) => {
     const n = count.get(c) ?? 0;
     count.set(c, n + 1);
-    return { key: `${c}#${n}`, c, x, z };
+    return { key: `${c}#${n}`, c, x, z, encounter };
   });
 }
 
-// Field enemies with no record of their own, drawn as red dots.
-const isEnemy = (c) => c >= (view.state?.records.length ?? Infinity) && (view.enemies?.has(c) ?? false);
+// Field enemies, drawn as red dots: actors the map's encounter groups placed
+// (the game removes them once beaten), as the feed marks them.
+const isEnemy = ({ c, encounter }) => encounter === 1 && c >= (view.state?.records.length ?? Infinity);
 
 function noteActors() {
   const now = performance.now();
@@ -960,9 +961,46 @@ function itemSpot(floor, item) {
         count += 1;
       });
     }
-    floor.spots.set(item.script, count ? [x / count, z / count] : floor.objects?.[item.object] ?? null);
+    const spot = count ? [x / count, z / count] : floor.objects?.[item.object] ?? null;
+    // Kept only where this map's walkable floor reaches it: a map also holds
+    // the scenery and pickups of the stretch next door, taken from that map.
+    floor.spots.set(item.script, spot && onFloor(floor, spot) ? spot : null);
   }
   return floor.spots.get(item.script);
+}
+
+// Whether a point is on, or within a short reach of, the map's normal floor.
+function onFloor(floor, [px, pz]) {
+  const reach = 150;
+  for (const group of floor.groups) {
+    if (group.kind !== 0 || group.off) continue;
+    const [ox, oz] = group.origin;
+    const t = group.triangles;
+    for (let i = 0; i + 6 < t.length; i += 7) {
+      const points = [[t[i] + ox, t[i + 1] + oz], [t[i + 2] + ox, t[i + 3] + oz], [t[i + 4] + ox, t[i + 5] + oz]];
+      const xs = points.map((p) => p[0]), zs = points.map((p) => p[1]);
+      if (px < Math.min(...xs) - reach || px > Math.max(...xs) + reach
+        || pz < Math.min(...zs) - reach || pz > Math.max(...zs) + reach) continue;
+      if (insideTriangle([px, pz], points) || points.some((a, k) => segmentDistance([px, pz], a, points[(k + 1) % 3]) <= reach)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function insideTriangle([x, z], [[x1, z1], [x2, z2], [x3, z3]]) {
+  const d1 = (x - x2) * (z1 - z2) - (x1 - x2) * (z - z2);
+  const d2 = (x - x3) * (z2 - z3) - (x2 - x3) * (z - z3);
+  const d3 = (x - x1) * (z3 - z1) - (x3 - x1) * (z - z1);
+  return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+}
+
+function segmentDistance([x, z], [ax, az], [bx, bz]) {
+  const dx = bx - ax, dz = bz - az;
+  const length = dx * dx + dz * dz;
+  const k = length ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / length)) : 0;
+  return Math.hypot(x - (ax + k * dx), z - (az + k * dz));
 }
 
 let mapPending = false;
@@ -1014,7 +1052,7 @@ function drawMap() {
   // Room for the items and characters too, where they stand past the walls.
   const marks = [
     ...(view.items?.[map] ?? []).map((item) => itemSpot(floor, item)).filter(Boolean),
-    ...keyedActors().filter(({ c }) => (c < view.state.records.length && !UNSEEN.has(c)) || isEnemy(c))
+    ...keyedActors().filter((actor) => (actor.c < view.state.records.length && !UNSEEN.has(actor.c)) || isEnemy(actor))
       .map(({ x, z }) => [x, z]),
   ];
   for (const [x, z] of marks) {
@@ -1078,8 +1116,9 @@ function drawMap() {
   const now = performance.now();
   let moving = false;
   // Field enemies: red dots, under the characters.
-  for (const { key, c, x: rawX, z: rawZ } of keyedActors()) {
-    if (!isEnemy(c)) continue;
+  for (const actor of keyedActors()) {
+    if (!isEnemy(actor)) continue;
+    const { key, x: rawX, z: rawZ } = actor;
     const m = motion.actors.get(key);
     const [x, z] = m ? glide(m, now) : [rawX, rawZ];
     if (m && now < m.t0 + m.dur) moving = true;
@@ -1307,8 +1346,6 @@ async function start() {
   // The items each map's scripts give (chests, pots, crates), by map.
   view.items = await fetch("data/items.json").then((response) => (response.ok ? response.json() : {}))
     .catch(() => ({}));
-  view.enemies = new Set(await fetch("data/enemies.json").then((response) => (response.ok ? response.json() : []))
-    .catch(() => []));
   showTab("recruits");
   connect();
   draw();
