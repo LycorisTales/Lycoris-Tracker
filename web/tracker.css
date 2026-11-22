@@ -11,6 +11,7 @@
   --art-tab1on: url("art/tab/1-on.png");
   --art-tab2on: url("art/tab/2-on.png");
   --art-message: url("art/message.png");
+  --art-party: url("art/party.png");
 
   --ink: #2f2113;
   --ink-soft: #5a4630;
@@ -182,10 +183,11 @@ details.missed-list summary { cursor: pointer; font-size: 24px; }
 .detail-sheet {
   position: relative;
   width: min(760px, 100%);
-  padding: 28px 32px 32px;
-  background: var(--parchment) var(--art-back) center / cover no-repeat;
-  border-top: 5px solid var(--plate-edge);
-  box-shadow: 0 10px 40px rgba(20, 12, 4, 0.5);
+  padding: 8px 12px 12px;
+  /* The party selector's window frame, its edges kept at their width. */
+  border: 28px solid transparent;
+  border-image: var(--art-party) 56 fill / 28px stretch;
+  filter: drop-shadow(0 10px 24px rgba(20, 12, 4, 0.5));
 }
 
 .detail-card { height: 120px; width: auto; display: block; }
@@ -203,8 +205,8 @@ details.missed-list summary { cursor: pointer; font-size: 24px; }
 
 .close {
   position: absolute;
-  right: 22px;
-  top: 16px;
+  right: 6px;
+  top: 2px;
   border: 0;
   background: none;
   font-size: 22px;
@@ -276,7 +278,7 @@ details.missed-list summary { cursor: pointer; font-size: 24px; }
   .cards { grid-template-columns: 1fr; }
   .lead-card { height: 56px; }
   .detail { padding: 16px 8px; }
-  .detail-sheet { padding: 20px 16px 24px; }
+  .detail-sheet { padding: 4px 6px 8px; border-width: 20px; border-image-width: 20px; }
 }
 
 /* Page text in the English disc's glyphs (see glyphs() in tracker.js). */
