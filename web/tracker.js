@@ -1061,9 +1061,82 @@ function redrawMap() {
   });
 }
 
+// ---------------------------------------------------------------- battle
+
+// The fighters of the battle under way (none outside battle), in the
+// game's pool order.
+function fighters() {
+  return (view.state?.battle ?? []).map(([c, variant, team, hp, max, mark]) => ({ c, variant, team, hp, max, mark }));
+}
+
+function fighterName({ c, variant }) {
+  if (c < (view.state?.records.length ?? 0)) return nameOf(c);
+  const enemies = view.names.enemies ?? {};
+  return enemies[`${c}:${variant}`] ?? enemies[`${c}:0`] ?? "";
+}
+
+// The card each big slot shows; a new HP's card replaces it once loaded.
+const bigCards = [];
+
+function cardPicture(slot, src, alt) {
+  const image = picture(src, { alt });
+  if (image.complete && image.naturalWidth) {
+    bigCards[slot] = image;
+    return image;
+  }
+  image.addEventListener("load", () => {
+    shown.delete("battle");
+    drawBattle();
+  }, { once: true });
+  return bigCards[slot] ?? image;
+}
+
+// A fighter's big card: their camp card at their battle HP, a monster's from
+// its enemy row.
+function bigCard(fighter, slot) {
+  if (!fighter) return el("div", { class: "big-card empty" });
+  const { c, variant, hp, max } = fighter;
+  return el("div", { class: "big-card" },
+    cardPicture(slot, artUrl(`card/${c}/${variant}/${hp}/${max}.png`), fighterName(fighter)));
+}
+
+// In battle the Map tab becomes Battle: the controlled character's card and
+// their target's, then everyone fighting, with their HP.
+function drawBattle() {
+  const all = fighters();
+  const on = all.length > 0;
+  const tab = document.querySelector('[data-tab="map"]');
+  if (tab.dataset.text !== (on ? "Battle" : "Map")) {
+    setText(tab, on ? "Battle" : "Map");
+    glyphs(tab);
+  }
+  const panel = document.getElementById("battle");
+  panel.hidden = !on;
+  document.getElementById("map-canvas").hidden = on;
+  if (!changed("battle", JSON.stringify(view.state?.battle ?? []) + view.tab)) return;
+  if (!on || view.tab !== "map") {
+    panel.replaceChildren();
+    return;
+  }
+  const hero = all.find(({ mark }) => mark === 1);
+  const target = all.find(({ mark }) => mark === 2);
+  // The controlled character's side, then the other.
+  const side = hero?.team;
+  // Each fighter's name over the camp card's HP gauge and HP/max.
+  const row = (fighter) => el("li", { class: [fighter.hp === 0 ? "down" : "", fighter.mark ? "marked" : ""].join(" ").trim() },
+    el("span", { class: "name" }, fighterName(fighter)),
+    picture(artUrl(`hp/${fighter.hp}/${fighter.max}.png`), { class: "hp", alt: `${fighter.hp}/${fighter.max}` }));
+  panel.replaceChildren(
+    el("div", { class: "big-cards" }, bigCard(hero, 0), bigCard(target, 1)),
+    el("ul", { class: "fighters ally" }, ...all.filter(({ team }) => team === side).map(row)),
+    el("ul", { class: "fighters foe" }, ...all.filter(({ team }) => team !== side).map(row)));
+  glyphs(panel);
+}
+
 function drawMap() {
+  drawBattle();
   const canvas = document.getElementById("map-canvas");
-  if (!canvas || view.tab !== "map") return;
+  if (!canvas || view.tab !== "map" || fighters().length) return;
   const map = view.state?.map;
   const floor = map != null ? floorOf(map) : null;
   const width = canvas.parentElement.clientWidth;
@@ -1377,12 +1450,13 @@ function connect() {
     // The world clock and event values move every tick; they redraw nothing,
     // except value 3, the running story event.
     const quiet = Object.keys(change).every((key) => key === "clock" || key === "actors" || key === "landscape"
-      || (key === "values" && !Object.hasOwn(change.values, "3")));
+      || key === "battle" || (key === "values" && !Object.hasOwn(change.values, "3")));
     applyChange(change);
     if (Object.hasOwn(change, "actors") || Object.hasOwn(change, "map")) noteActors();
     if (!quiet) redraw();
     // Moving characters redraw the map alone.
     else if (Object.hasOwn(change, "actors") || Object.hasOwn(change, "landscape")) redrawMap();
+    if (quiet && Object.hasOwn(change, "battle")) drawMap();
   });
   // The game closed: nothing it showed holds any more. The feed reconnects
   // on its own when the game runs again.
