@@ -1349,6 +1349,12 @@ function connect() {
   const feed = feedSource();
   feed.addEventListener("hello", () => {
     view.connected = true;
+    // In the app the art comes from the game just found: what failed before
+    // (another address, or none yet) is asked for again.
+    if (app) {
+      styleArt();
+      if (!font.metrics) loadFont().then(redraw);
+    }
     redraw();
   });
   feed.addEventListener("state", (event) => {
@@ -1395,12 +1401,20 @@ async function loadNames() {
 const STYLE_ART = { back: "back.png", font: "font.png", tab0: "tab/0.png", tab1: "tab/1.png", tab2: "tab/2.png",
   tab0on: "tab/0-on.png", tab1on: "tab/1-on.png", tab2on: "tab/2-on.png" };
 
+// The stylesheet's pictures from the app's art scheme; each connection asks
+// for them afresh.
+let artRound = 0;
+function styleArt() {
+  artRound += 1;
+  for (const [name, path] of Object.entries(STYLE_ART)) {
+    document.documentElement.style.setProperty(`--art-${name}`, `url("${artUrl(path)}?c=${artRound}")`);
+  }
+}
+
 async function start() {
   if (app) {
     addressForm();
-    for (const [name, path] of Object.entries(STYLE_ART)) {
-      document.documentElement.style.setProperty(`--art-${name}`, `url("${artUrl(path)}")`);
-    }
+    styleArt();
   }
   for (const tab of document.querySelectorAll(".tab")) {
     tab.addEventListener("click", () => showTab(tab.dataset.tab));
