@@ -91,6 +91,11 @@ button { font: inherit; color: inherit; }
 
 .status .line { font-size: 20px; }
 .status #connection { font-size: 26px; }
+.address { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 4px 0 8px; }
+.address[hidden] { display: none; }
+.address input { font: inherit; width: 14em; padding: 2px 6px; border: 2px solid var(--plate-edge); background: transparent; }
+.address button { font: inherit; padding: 2px 10px; border: 2px solid var(--plate-edge); background: transparent; cursor: pointer; }
+.address .help { flex-basis: 100%; font-size: 15px; color: var(--ink-soft); }
 
 .lead-card { display: block; height: 80px; width: auto; margin: 2px 0 6px; }
 .lead-card:not([src]) { display: none; }

@@ -687,6 +687,8 @@ function drawTop() {
     setText(connection, "");
   }
   connection.hidden = view.connected && view.state != null;
+  // In the app, the game's address while no game is found.
+  document.getElementById("address").hidden = !app || view.connected;
   sideFilter();
   if (!view.state) {
     shown.delete("where");
@@ -1100,8 +1102,34 @@ function feedSource() {
   const handlers = {};
   app.event.listen("feed", ({ payload }) => {
     for (const handler of handlers[payload.kind] ?? []) handler({ data: payload.data });
-  }).then(() => app.core.invoke("feed_start"));
+  }).then(() => app.core.invoke("feed_start", { address: savedAddress() }));
   return { addEventListener: (kind, handler) => (handlers[kind] ??= []).push(handler) };
+}
+
+// The game address typed in the app, remembered on this device; empty looks
+// for a game on this computer.
+function savedAddress() {
+  try {
+    return localStorage.getItem("address") ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function addressForm() {
+  const form = document.getElementById("address");
+  const input = document.getElementById("address-input");
+  input.value = savedAddress();
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const address = input.value.trim();
+    try {
+      localStorage.setItem("address", address);
+    } catch {
+      // Not remembered: the address still applies until the app closes.
+    }
+    app.core.invoke("feed_address", { address });
+  });
 }
 
 function connect() {
@@ -1156,6 +1184,7 @@ const STYLE_ART = { back: "back.png", font: "font.png", tab0: "tab/0.png", tab1:
 
 async function start() {
   if (app) {
+    addressForm();
     for (const [name, path] of Object.entries(STYLE_ART)) {
       document.documentElement.style.setProperty(`--art-${name}`, `url("${artUrl(path)}")`);
     }

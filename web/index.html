@@ -16,6 +16,12 @@
   <header class="top">
     <div class="status">
       <div class="line" id="connection">Waiting for the game&hellip;</div>
+      <form class="line address" id="address" hidden>
+        <label for="address-input">Game address</label>
+        <input id="address-input" type="text" placeholder="0.0.0.0" autocomplete="off" spellcheck="false">
+        <button type="submit">Connect</button>
+        <div class="help">Shown in the game under Settings → Game → Data Feed.</div>
+      </form>
       <img class="lead-card" id="lead-card" alt="">
       <div class="line" id="where"></div>
       <div class="line" id="counts"></div>

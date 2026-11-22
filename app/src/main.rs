@@ -5,8 +5,10 @@
 //! view's rules for plain `http://` addresses, so a game on another device of
 //! the local network works the same as one on this computer.
 //!
-//! The game is found at the first Data Feed port on this computer, or at the
-//! address given with `--address HOST:PORT` (or `LYCORIS_FEED`).
+//! The game is found at the address typed on the page (remembered there), the
+//! one given with `--address HOST[:PORT]` (or `LYCORIS_FEED`), or else at the
+//! first Data Feed port on this computer. An address without a port tries the
+//! game's ports in turn.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -31,13 +33,15 @@ type ArtJob = (String, tauri::UriSchemeResponder);
 #[derive(Default)]
 struct Feed {
     /// The address asked for, if any; otherwise this computer's ports.
-    wanted: Option<String>,
+    wanted: Mutex<Option<String>>,
     /// The address of the game now connected.
     current: Mutex<Option<String>>,
     /// Bumped to drop the connection and start again (a page reload needs
     /// the whole state, which the game sends on a new connection).
     generation: AtomicU64,
     started: AtomicBool,
+    /// An address given at launch, which the page's box does not override.
+    from_launch: bool,
 }
 
 #[derive(Clone, serde::Serialize)]
@@ -53,11 +57,17 @@ fn agent(read: Duration) -> ureq::Agent {
         .build()
 }
 
-/// The first port on this computer answering as a Data Feed.
-fn find_local() -> Option<String> {
+/// The address of a Data Feed: `host:port` as given, or the first of the
+/// game's ports answering on `host` (this computer when none is given).
+fn find(wanted: Option<&str>, moved_on: impl Fn() -> bool) -> Option<String> {
+    let host = wanted.unwrap_or("127.0.0.1");
+    if host.contains(':') {
+        return Some(host.to_owned());
+    }
     let agent = agent(Duration::from_millis(800));
     PORTS
-        .map(|port| format!("127.0.0.1:{port}"))
+        .map(|port| format!("{host}:{port}"))
+        .take_while(|_| !moved_on())
         .find(|address| {
             agent
                 .get(&format!("http://{address}/feed"))
@@ -75,7 +85,10 @@ fn find_local() -> Option<String> {
 fn run(app: &tauri::AppHandle, feed: &Feed) {
     loop {
         let generation = feed.generation.load(Ordering::SeqCst);
-        let address = feed.wanted.clone().or_else(find_local);
+        let wanted = feed.wanted.lock().ok().and_then(|wanted| wanted.clone());
+        let address = find(wanted.as_deref(), || {
+            feed.generation.load(Ordering::SeqCst) != generation
+        });
         if let Ok(mut current) = feed.current.lock() {
             current.clone_from(&address);
         }
@@ -101,19 +114,42 @@ fn stream(
     address: &str,
     generation: u64,
 ) -> Result<(), Box<dyn Error>> {
-    // The game sends a keep-alive line now and then; a minute of silence
-    // means the connection is gone.
-    let response = agent(Duration::from_secs(60))
+    // Reads wake every second to see whether the page asked for another
+    // address; the game sends a keep-alive line now and then, so a minute of
+    // silence means the connection is gone.
+    let response = agent(Duration::from_secs(1))
         .get(&format!("http://{address}/feed"))
         .call()?;
-    let reader = BufReader::new(response.into_reader());
-    let (mut kind, mut data) = (String::new(), String::new());
-    for line in reader.lines() {
+    let mut reader = BufReader::new(response.into_reader());
+    let (mut kind, mut data, mut line) = (String::new(), String::new(), String::new());
+    let mut heard = std::time::Instant::now();
+    loop {
         if feed.generation.load(Ordering::SeqCst) != generation {
             break;
         }
-        let line = line?;
-        if line.is_empty() {
+        match reader.read_line(&mut line) {
+            Ok(0) => break,
+            Ok(_) => heard = std::time::Instant::now(),
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock
+                ) =>
+            {
+                // A partial line stays in `line` for the next read.
+                if heard.elapsed() > Duration::from_secs(60) {
+                    break;
+                }
+                continue;
+            }
+            Err(error) => return Err(error.into()),
+        }
+        if !line.ends_with('\n') {
+            continue;
+        }
+        let text = line.trim_end_matches(['\r', '\n']).to_owned();
+        line.clear();
+        if text.is_empty() {
             if !data.is_empty() || !kind.is_empty() {
                 let kind = if kind.is_empty() {
                     "message".into()
@@ -128,9 +164,9 @@ fn stream(
                     },
                 )?;
             }
-        } else if let Some(rest) = line.strip_prefix("event:") {
+        } else if let Some(rest) = text.strip_prefix("event:") {
             kind = rest.trim().to_owned();
-        } else if let Some(rest) = line.strip_prefix("data:") {
+        } else if let Some(rest) = text.strip_prefix("data:") {
             if !data.is_empty() {
                 data.push('\n');
             }
@@ -140,16 +176,38 @@ fn stream(
     Ok(())
 }
 
+/// Sets the address the page remembers (empty: this computer), unless one
+/// was given at launch.
+fn want(feed: &Feed, address: &str) {
+    let address = address.trim();
+    if let Ok(mut wanted) = feed.wanted.lock() {
+        *wanted = (!address.is_empty()).then(|| address.to_owned());
+    }
+}
+
 /// Starts the feed the first time the page asks; later asks (a reload) make
 /// it reconnect so the page gets the whole state again.
 #[tauri::command]
-fn feed_start(app: tauri::AppHandle, feed: tauri::State<'_, Arc<Feed>>) {
+fn feed_start(app: tauri::AppHandle, feed: tauri::State<'_, Arc<Feed>>, address: Option<String>) {
+    if !feed.from_launch {
+        want(&feed, address.as_deref().unwrap_or(""));
+    }
     if feed.started.swap(true, Ordering::SeqCst) {
         feed.generation.fetch_add(1, Ordering::SeqCst);
         return;
     }
     let feed = Arc::clone(&feed);
     std::thread::spawn(move || run(&app, &feed));
+}
+
+/// The page's address box: connect there now (empty: this computer).
+#[tauri::command]
+fn feed_address(feed: tauri::State<'_, Arc<Feed>>, address: String) {
+    want(&feed, &address);
+    if let Ok(mut current) = feed.current.lock() {
+        *current = None;
+    }
+    feed.generation.fetch_add(1, Ordering::SeqCst);
 }
 
 /// `%XX` escapes in a link path, as the web view writes them.
@@ -183,7 +241,8 @@ fn art(feed: &Feed, path: &str) -> tauri::http::Response<Vec<u8>> {
     };
     // Art asked for before the feed has found the game looks for it too.
     let known = feed.current.lock().ok().and_then(|current| current.clone());
-    let Some(address) = known.or_else(|| feed.wanted.clone()).or_else(find_local) else {
+    let wanted = feed.wanted.lock().ok().and_then(|wanted| wanted.clone());
+    let Some(address) = known.or_else(|| find(wanted.as_deref(), || false)) else {
         return missing();
     };
     let Ok(response) = agent(Duration::from_secs(30))
@@ -226,7 +285,8 @@ fn main() {
         }
     }
     let feed = Arc::new(Feed {
-        wanted,
+        from_launch: wanted.is_some(),
+        wanted: Mutex::new(wanted),
         ..Feed::default()
     });
     let (jobs, queue) = std::sync::mpsc::channel::<ArtJob>();
@@ -244,7 +304,7 @@ fn main() {
     let jobs = Mutex::new(jobs);
     let result = tauri::Builder::default()
         .manage(feed)
-        .invoke_handler(tauri::generate_handler![feed_start])
+        .invoke_handler(tauri::generate_handler![feed_start, feed_address])
         .register_asynchronous_uri_scheme_protocol("art", move |_context, request, responder| {
             let path = unescape(request.uri().path().trim_start_matches('/'));
             if let Ok(jobs) = jobs.lock() {
