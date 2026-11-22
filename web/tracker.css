@@ -329,14 +329,21 @@ details.missed-list summary { cursor: pointer; font-size: 24px; }
 .picture img { max-width: 100%; max-height: 100%; border: 2px solid var(--plate-edge); }
 
 /* Battle: the two big cards, then every fighter in small rows. */
+#map canvas[hidden], .lead-card[hidden], #where[hidden] { display: none; }
 .battle .big-cards { display: flex; flex-wrap: wrap; gap: 16px; margin: 8px 0 18px; }
-.battle .big-card { flex: 1 1 300px; max-width: 420px; }
-.battle .big-card img { width: 100%; height: auto; display: block; }
+.battle .big-card { position: relative; flex: 1 1 300px; max-width: 420px; }
+.battle .big-card .card { width: 100%; height: auto; display: block; }
 .battle .big-card.empty { visibility: hidden; }
+.battle .big-card .gauge { position: absolute; }
+.battle .gauge { position: relative; }
+.battle .gauge img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.battle .gauge-number:not([src]) { visibility: hidden; }
+/* The fill slides to the new HP as the game's gauge does. */
+.battle .gauge-fill { transition: clip-path 0.4s ease-out; }
 .battle .fighters { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 16px; }
 /* Allies, a rule, then enemies. */
 .battle .fighters + .fighters { margin-top: 12px; padding-top: 12px; border-top: 2px solid var(--rule); }
 .battle .fighters li { display: flex; flex-direction: column; gap: 1px; font-size: 14px; }
-.battle .fighters img.hp { width: 120px; height: auto; display: block; }
+.battle .fighters .gauge { width: 120px; }
 .battle .fighters li.down { opacity: 0.45; }
 .battle .fighters li.marked .name { text-decoration: underline; text-decoration-color: var(--rule); }

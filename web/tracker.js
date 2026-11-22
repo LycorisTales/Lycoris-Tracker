@@ -1075,33 +1075,113 @@ function fighterName({ c, variant }) {
   return enemies[`${c}:${variant}`] ?? enemies[`${c}:0`] ?? "";
 }
 
-// The card each big slot shows; a new HP's card replaces it once loaded.
-const bigCards = [];
-
-function cardPicture(slot, src, alt) {
-  const image = picture(src, { alt });
-  if (image.complete && image.naturalWidth) {
-    bigCards[slot] = image;
-    return image;
+// Where the camp card's HP pictures sit on the card, and its gauge fill's
+// span, in plane units (`hp.json`).
+async function loadHpLayout() {
+  try {
+    const response = await fetch(artUrl("hp.json"));
+    if (response.ok) view.hpLayout = await response.json();
+  } catch {
+    // No disc yet: asked again at the next connection.
   }
-  image.addEventListener("load", () => {
-    shown.delete("battle");
-    drawBattle();
-  }, { once: true });
-  return bigCards[slot] ?? image;
 }
 
-// A fighter's big card: their camp card at their battle HP, a monster's from
-// its enemy row.
-function bigCard(fighter, slot) {
-  if (!fighter) return el("div", { class: "big-card empty" });
-  const { c, variant, hp, max } = fighter;
-  return el("div", { class: "big-card" },
-    cardPicture(slot, artUrl(`card/${c}/${variant}/${hp}/${max}.png`), fighterName(fighter)));
+// Shows `src` in `image` once it has loaded, so the picture before it stays
+// up meanwhile instead of blinking out.
+function swapPicture(image, src) {
+  if (image.dataset.want === src) return;
+  image.dataset.want = src;
+  const next = new Image();
+  next.onload = () => {
+    if (image.dataset.want === src) image.src = src;
+  };
+  next.src = src;
+}
+
+// The camp card's HP gauge and HP/max, laid over each other: the empty gauge
+// (left out where a card already has it), its fill cut to the HP with a
+// transition, and the number.
+function hpGauge(withBase) {
+  const node = el("div", { class: "gauge" });
+  if (withBase) node.append(el("img", { class: "gauge-base", src: artUrl("gauge-base.png"), alt: "" }));
+  const fill = el("img", { class: "gauge-fill", src: artUrl("gauge.png"), alt: "" });
+  const number = el("img", { class: "gauge-number", alt: "" });
+  node.append(fill, number);
+  const layout = view.hpLayout;
+  if (layout) {
+    const [x0, y0, x1, y1] = layout.hp;
+    node.style.aspectRatio = `${x1 - x0} / ${y1 - y0}`;
+  }
+  return {
+    node,
+    set(hp, max) {
+      const layout = view.hpLayout;
+      if (layout) {
+        const [x0, , x1] = layout.hp;
+        const [left, right] = layout.fill.map((x) => (x - x0) / (x1 - x0));
+        const ratio = max > 0 ? Math.min(1, hp / max) : 0;
+        fill.style.clipPath = `inset(0 ${(1 - (left + ratio * (right - left))) * 100}% 0 0)`;
+      }
+      number.alt = `${hp}/${max}`;
+      swapPicture(number, artUrl(`hp/${hp}/${max}.png`));
+    },
+  };
+}
+
+// A big card: the fighter's camp card (a monster's from its enemy row) with
+// the gauge and number laid over its HP spot.
+function bigCard() {
+  const card = el("img", { class: "card", alt: "" });
+  const gauge = hpGauge(false);
+  const node = el("div", { class: "big-card empty" }, card, gauge.node);
+  return {
+    node,
+    set(fighter) {
+      node.classList.toggle("empty", !fighter);
+      if (!fighter) return;
+      const { c, variant, hp, max } = fighter;
+      card.alt = fighterName(fighter);
+      swapPicture(card, artUrl(`card/${c}/${variant}/${hp === 0 ? 1 : 0}.png`));
+      const layout = view.hpLayout;
+      if (layout) {
+        const [cx0, cy0, cx1, cy1] = layout.card;
+        const [x0, y0, x1, y1] = layout.hp;
+        const w = cx1 - cx0;
+        const h = cy1 - cy0;
+        Object.assign(gauge.node.style, {
+          left: `${((x0 - cx0) / w) * 100}%`,
+          top: `${((y0 - cy0) / h) * 100}%`,
+          width: `${((x1 - x0) / w) * 100}%`,
+          height: `${((y1 - y0) / h) * 100}%`,
+        });
+      }
+      gauge.set(hp, max);
+    },
+  };
+}
+
+// The battle view's parts, kept from one change to the next so a gauge
+// slides from its last HP: the two big cards and a row per fighter.
+const battleView = { cards: null, rows: new Map(), order: "" };
+
+function fighterRow(fighter) {
+  const name = el("span", { class: "name" });
+  const gauge = hpGauge(true);
+  const node = el("li", {}, name, gauge.node);
+  return {
+    node,
+    set(fighter) {
+      setText(name, fighterName(fighter));
+      node.classList.toggle("down", fighter.hp === 0);
+      node.classList.toggle("marked", fighter.mark !== 0);
+      gauge.set(fighter.hp, fighter.max);
+    },
+  };
 }
 
 // In battle the Map tab becomes Battle: the controlled character's card and
-// their target's, then everyone fighting, with their HP.
+// their target's, then everyone fighting, with their HP. Defeated enemies
+// leave; defeated allies stay.
 function drawBattle() {
   const all = fighters();
   const on = all.length > 0;
@@ -1128,26 +1208,58 @@ function drawBattle() {
     setText(tab, on ? "Battle" : "Map");
     glyphs(tab);
   }
+  // The map's name and the lead's portrait say nothing in battle.
+  document.getElementById("where").hidden = on;
+  document.getElementById("lead-card").hidden = on;
   const panel = document.getElementById("battle");
   panel.hidden = !on;
   document.getElementById("map-canvas").hidden = on;
-  if (!changed("battle", JSON.stringify(view.state?.battle ?? []) + view.tab)) return;
   if (!on || view.tab !== "map") {
-    panel.replaceChildren();
+    if (battleView.cards) {
+      panel.replaceChildren();
+      battleView.cards = null;
+      battleView.rows.clear();
+      battleView.order = "";
+    }
+    return;
+  }
+  if (!view.hpLayout) {
+    loadHpLayout().then(() => {
+      if (view.hpLayout) drawBattle();
+    });
     return;
   }
   const hero = all.find(({ mark }) => mark === 1);
-  const target = all.find(({ mark }) => mark === 2);
-  // The controlled character's side, then the other.
   const side = hero?.team;
-  // Each fighter's name over the camp card's HP gauge and HP/max.
-  const row = (fighter) => el("li", { class: [fighter.hp === 0 ? "down" : "", fighter.mark ? "marked" : ""].join(" ").trim() },
-    el("span", { class: "name" }, fighterName(fighter)),
-    picture(artUrl(`hp/${fighter.hp}/${fighter.max}.png`), { class: "hp", alt: `${fighter.hp}/${fighter.max}` }));
-  panel.replaceChildren(
-    el("div", { class: "big-cards" }, bigCard(hero, 0), bigCard(target, 1)),
-    el("ul", { class: "fighters ally" }, ...all.filter(({ team }) => team === side).map(row)),
-    el("ul", { class: "fighters foe" }, ...all.filter(({ team }) => team !== side).map(row)));
+  // Each fighter keyed by its place in the battle's pool.
+  const keyed = all.map((fighter, index) => ({ ...fighter, key: `${index}:${fighter.c}:${fighter.variant}` }));
+  const allies = keyed.filter(({ team }) => team === side);
+  const foes = keyed.filter(({ team, hp }) => team !== side && hp > 0);
+  const target = keyed.find(({ mark, team, hp }) => mark === 2 && (team === side || hp > 0));
+  if (!battleView.cards) battleView.cards = [bigCard(), bigCard()];
+  battleView.cards[0].set(hero);
+  battleView.cards[1].set(target);
+  for (const fighter of [...allies, ...foes]) {
+    let row = battleView.rows.get(fighter.key);
+    if (!row) {
+      row = fighterRow(fighter);
+      battleView.rows.set(fighter.key, row);
+    }
+    row.set(fighter);
+  }
+  // The page's structure changes only when who is shown does.
+  const order = `${allies.map(({ key }) => key).join()}|${foes.map(({ key }) => key).join()}`;
+  if (order !== battleView.order) {
+    battleView.order = order;
+    const shownKeys = new Set([...allies, ...foes].map(({ key }) => key));
+    for (const key of battleView.rows.keys()) if (!shownKeys.has(key)) battleView.rows.delete(key);
+    const list = (group, kind) => el("ul", { class: `fighters ${kind}` },
+      ...group.map(({ key }) => battleView.rows.get(key).node));
+    panel.replaceChildren(
+      el("div", { class: "big-cards" }, ...battleView.cards.map(({ node }) => node)),
+      list(allies, "ally"),
+      list(foes, "foe"));
+  }
   glyphs(panel);
 }
 
@@ -1446,6 +1558,8 @@ function connect() {
   const feed = feedSource();
   feed.addEventListener("hello", () => {
     view.connected = true;
+    // The card layout comes from the game just reached.
+    view.hpLayout = null;
     // In the app the art comes from the game just found: what failed before
     // (another address, or none yet) is asked for again.
     if (app) {
