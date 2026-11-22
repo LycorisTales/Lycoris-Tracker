@@ -250,12 +250,15 @@ function available(r) {
   // needs offered, not just one on his list now).
   const gates = view.storyOnly && r.story_gates ? r.story_gates : r.gates;
   if (gates.length && !gates.some((gate) => allHold(gate, r.character))) return false;
-  // Somewhere Jack cannot get to yet (an area still closed to him): where
-  // they stand, or the map they join on when that is fixed. While a story
-  // event runs, someone the game has not placed on any map is not there yet
-  // (recruits met only through their own event, like Valkyrie, have no map).
+  // Somewhere Jack cannot get to yet (an area still closed to him): the map
+  // they join on when that is fixed, else where they stand now or anywhere
+  // their daily routine takes them (someone indoors where Jack cannot go
+  // comes out during the day). While a story event runs, someone the game
+  // has not placed on any map is not there yet (recruits met only through
+  // their own event, like Valkyrie, have no map).
   const at = r.site_map ?? view.state.person_maps[r.character];
-  if (!view.storyOnly && (at ? !reachable(at) : storyEvent() !== 0)) return false;
+  const goes = r.site_map ? [] : view.data.routine_maps?.[r.character]?.[view.state.routines[r.character]] ?? [];
+  if (!view.storyOnly && (at ? !reachable(at) && !goes.some(reachable) : storyEvent() !== 0)) return false;
   // A guild leader needs every other member first: each one still to recruit
   // must be possible at this point of the story (their story gates and
   // routines; their level and where they stand right now aside).
@@ -906,10 +909,9 @@ function insideWalls(lines, [px, pz]) {
 function usableExits(map, floor) {
   const rows = view.data.exits?.[map] ?? [];
   const leads = new Map();
-  for (const [exit, destination, checks, knockOnly] of rows) {
+  for (const [exit, destination, checks] of rows) {
     if (leads.has(exit) || !allHold(checks, 0)) continue;
-    // A house door Jack only knocks at: its people answer, he stays out.
-    leads.set(exit, knockOnly ? 0 : destination);
+    leads.set(exit, destination);
   }
   const exits = new Map();
   for (const group of floor.groups) {
