@@ -1027,8 +1027,10 @@ function keyedActors() {
 }
 
 // Field enemies, drawn as red dots: actors the map's encounter groups placed
-// (the game removes them once beaten), as the feed marks them.
-const isEnemy = ({ c, encounter }) => encounter === 1 && c >= (view.state?.records.length ?? Infinity);
+// (the game removes them once beaten), as the feed marks them, that can fight.
+// Wildlife the groups also place (birds, fish, insects) never starts a battle.
+const isEnemy = ({ c, encounter }) => encounter === 1 && c >= (view.state?.records.length ?? Infinity)
+  && (!view.data?.fighters || view.data.fighters.includes(c));
 
 function noteActors() {
   const now = performance.now();
