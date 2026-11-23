@@ -8204,7 +8204,7 @@
       ],
       "steps": [
         {
-          "text": "Talk to Pietro{at} and win three duels in a row (a loss ends it for the day)",
+          "text": "Talk to Pietro{at} and win three duels in a row",
           "duel": 220,
           "done": [{"recruited": [220]}],
           "at": [[290, 0, 86400]]
@@ -8349,7 +8349,7 @@
       "talk": [[]],
       "steps": [
         {
-          "text": "Talk to Danny{at} on a day he shouts \"Body! Uppercut!\" (a fight starts)",
+          "text": "Talk to Danny{at} on a day he shouts \"Body! Uppercut!\"",
           "talk": 224,
           "any_order": true,
           "done": [{"any": [{"record_bit": [224, "field_81", 4]}, {"recruited": [224]}]}],
