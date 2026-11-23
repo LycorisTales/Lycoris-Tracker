@@ -2894,10 +2894,16 @@
       ],
       "steps": [
         {
+          "text": "Talk to Walter",
+          "talk": 19,
+          "done": [{"any": [{"record_compare": [19, "field_81", ">=", 1]}, {"recruited": [19]}]}]
+        },
+        {
+          "text": "Talk to Sheila in her cell at {map 131}",
           "go": 131,
           "done": [{"any": [{"record_compare": [19, "field_81", ">=", 2]}, {"recruited": [19]}]}]
         },
-        {"talk": 19, "done": [{"recruited": [19]}]}
+        {"text": "Talk to Walter again", "talk": 19, "done": [{"recruited": [19]}]}
       ],
       "closes": [],
       "missable": false
@@ -3744,7 +3750,13 @@
         ]
       ],
       "talk": [[{"flag_value": [7520, 2, 2]}]],
-      "steps": [{"talk": 38, "done": [{"recruited": [38]}]}],
+      "steps": [
+        {
+          "text": "Finish The Ultimate Battle, then The Real Ultimate Battle",
+          "done": [{"any": [{"flag_value": [7520, 2, 2]}, {"recruited": [38]}]}]
+        },
+        {"text": "Talk to Ursula", "talk": 38, "done": [{"recruited": [38]}]}
+      ],
       "closes": [],
       "missable": false
     },
@@ -4885,7 +4897,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "text": "Talk to Edgar{at}"
         },
         {
           "go": 597,
@@ -4896,13 +4909,15 @@
                 {"any": [{"record_compare": [67, "field_81", ">=", 3]}, {"recruited": [67]}]}
               ]
             }
-          ]
+          ],
+          "text": "Kick the box in {map 597} for the {items 898}"
         },
         {
           "talk": 54,
-          "done": [{"any": [{"record_compare": [67, "field_81", ">=", 3]}, {"recruited": [67]}]}]
+          "done": [{"any": [{"record_compare": [67, "field_81", ">=", 3]}, {"recruited": [67]}]}],
+          "text": "Talk to Fernando"
         },
-        {"talk": 67, "done": [{"recruited": [67]}]}
+        {"talk": 67, "done": [{"recruited": [67]}], "text": "Give Edgar the {items 898}"}
       ],
       "closes": [],
       "missable": false
@@ -4912,7 +4927,13 @@
       "side": "human",
       "gates": [[{"flag": 1013}, {"routine": [68, 1]}], [], [{"flag_clear": 719}, {"flag": 349}]],
       "talk": [[], [], []],
-      "steps": [{"talk": 68, "done": [{"recruited": [68]}]}],
+      "steps": [
+        {
+          "talk": 68,
+          "done": [{"recruited": [68]}],
+          "text": "Joins when you first enter the Warrior Guild"
+        }
+      ],
       "closes": [],
       "story": true,
       "missable": false
@@ -4935,7 +4956,7 @@
           "wait": [{"record_compare": [55, "field_81", "!=", 1]}]
         },
         {
-          "text": "Find Pooch, Lulu's cat",
+          "text": "Find Pooch on the trash piles at {map 819} (the cats at {map 620}, {map 640} and {map 740} are not Pooch)",
           "image": "lulu-pooch",
           "done": [{"any": [{"record_value": [69, "field_81", 2]}, {"recruited": [69]}]}]
         },
@@ -8183,23 +8204,11 @@
       ],
       "steps": [
         {
+          "text": "Talk to Pietro{at} and win three duels in a row (a loss ends it for the day)",
           "duel": 220,
-          "at": [[290, 0, 86400]],
-          "done": [
-            {
-              "any": [
-                {"record_compare": [220, "field_81", ">=", 2]},
-                {"any": [{"record_compare": [220, "field_81", ">=", 3]}, {"recruited": [220]}]}
-              ]
-            }
-          ]
-        },
-        {
-          "duel": 220,
-          "at": [[290, 0, 86400]],
-          "done": [{"any": [{"record_compare": [220, "field_81", ">=", 3]}, {"recruited": [220]}]}]
-        },
-        {"duel": 220, "at": [[290, 0, 86400]], "done": [{"recruited": [220]}]}
+          "done": [{"recruited": [220]}],
+          "at": [[290, 0, 86400]]
+        }
       ],
       "closes": [],
       "missable": false
@@ -8219,7 +8228,14 @@
         ]
       ],
       "talk": [[{"present": 221}, {"record_compare": [221, "field_83", "!=", 0]}]],
-      "steps": [{"duel": 221, "at": [[290, 0, 86400]], "done": [{"recruited": [221]}]}],
+      "steps": [
+        {
+          "duel": 221,
+          "at": [[290, 0, 86400]],
+          "done": [{"recruited": [221]}],
+          "text": "Talk to Jan{at}, give either answer and win the duel"
+        }
+      ],
       "closes": [],
       "missable": false
     },
@@ -8333,10 +8349,24 @@
       "talk": [[]],
       "steps": [
         {
+          "text": "Talk to Danny{at} on a day he shouts \"Body! Uppercut!\" (a fight starts)",
           "talk": 224,
-          "at": [[297, 0, 86400]],
+          "any_order": true,
+          "done": [{"any": [{"record_bit": [224, "field_81", 4]}, {"recruited": [224]}]}],
+          "at": [[297, 0, 86400]]
+        },
+        {
+          "text": "Talk to Danny{at} on a day he says \"No more... please...\"",
+          "talk": 224,
+          "any_order": true,
+          "done": [{"any": [{"record_bit": [224, "field_81", 8]}, {"recruited": [224]}]}],
+          "at": [[297, 0, 86400]]
+        },
+        {
+          "text": "Talk to Danny{at} on an ordinary day",
+          "talk": 224,
           "done": [{"recruited": [224]}],
-          "text": "Talk to Danny{at} each day until he joins"
+          "at": [[297, 0, 86400]]
         }
       ],
       "closes": [],
@@ -8366,7 +8396,19 @@
       "side": "nonhuman",
       "gates": [[{"flag": 1013}, {"jack_level_vs_own": -5}, {"routine": [226, 1]}]],
       "talk": [[{"present": 226}, {"record_compare": [226, "field_83", "!=", 0]}]],
-      "steps": [{"duel": 226, "at": [[292, 0, 86400]], "done": [{"recruited": [226]}]}],
+      "steps": [
+        {
+          "text": "Go near Bosso at {map 292} and defeat the two Matangos",
+          "go": 292,
+          "done": [{"any": [{"record_compare": [226, "field_81", ">=", 2]}, {"recruited": [226]}]}]
+        },
+        {
+          "text": "Talk to Bosso and win the duel without kicking him",
+          "duel": 226,
+          "done": [{"recruited": [226]}],
+          "at": [[292, 0, 86400]]
+        }
+      ],
       "closes": [],
       "missable": false
     },
@@ -8390,7 +8432,7 @@
           "duel": 227,
           "at": [[290, 14700, 36000], [290, 50700, 75600]],
           "done": [{"recruited": [227]}],
-          "text": "Talk to Georgio{at} with a sword equipped and win the duel"
+          "text": "Talk to Georgio{at} with a two-handed sword equipped and win the duel"
         }
       ],
       "closes": [],
@@ -8771,7 +8813,7 @@
       "gates": [[{"flag": 1097}]],
       "closes": [],
       "steps": [
-        {"text": "Complete her event in the Distortion Corridor", "done": [{"recruited": [238]}]}
+        {"text": "Defeat Valkyrie in the Distortion Corridor", "done": [{"recruited": [238]}]}
       ],
       "checked": true,
       "missable": false
@@ -8827,9 +8869,19 @@
         {"all": [{"flag": 1041}, {"flag_clear": 316}]}
       ],
       "steps": [
-        {"talk": 280, "done": [{"flag": 315}]},
-        {"talk": 280, "done": [{"flag": 316}], "wait": [{"flag": 1031}]},
-        {"talk": 280, "done": [{"recruited": [280]}], "wait": [{"flag": 1041}]}
+        {"text": "Talk to Adele before the Path Split", "talk": 280, "done": [{"flag": 315}]},
+        {
+          "text": "Talk to Adele after first meeting Gawain",
+          "talk": 280,
+          "done": [{"flag": 316}],
+          "wait": [{"flag": 1031}]
+        },
+        {
+          "text": "Talk to Adele after defeating Gawain",
+          "talk": 280,
+          "done": [{"recruited": [280]}],
+          "wait": [{"flag": 1041}]
+        }
       ],
       "checked": true,
       "missable": true,
