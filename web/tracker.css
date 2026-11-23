@@ -56,8 +56,8 @@ button { font: inherit; color: inherit; }
 .sheet {
   display: grid;
   /* The tabs keep to the window's left edge, as the camp's do to the
-     screen's; a wide window leaves its room right of the content. */
-  grid-template-columns: 170px minmax(0, 1178px);
+     screen's; the content takes the rest of the width. */
+  grid-template-columns: 170px minmax(0, 1fr);
   grid-template-areas: "tabs top" "tabs main";
   gap: 8px 28px;
   padding: 20px 24px 48px 0;

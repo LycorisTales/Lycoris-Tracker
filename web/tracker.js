@@ -1433,7 +1433,9 @@ function drawMap() {
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, canvas.width, canvas.height);
   g.setTransform(ratio, 0, 0, ratio, 0, 0);
-  const at = (x, z) => [pad + (x - left) * scale, pad + (top - z) * scale];
+  // Centred across the canvas when the window's height limits the scale.
+  const across = (width - (right - left) * scale) / 2;
+  const at = (x, z) => [across + (x - left) * scale, pad + (top - z) * scale];
   g.strokeStyle = "rgba(47, 33, 19, 0.85)";
   g.lineWidth = 2;
   g.lineCap = "round";
