@@ -1268,9 +1268,11 @@ function drawBattle() {
     setText(tab, on ? "Battle" : "Map");
     glyphs(tab);
   }
-  // The map's name and the lead's portrait say nothing in battle.
+  // The map's name says nothing in battle; the lead's portrait gives way to
+  // the battle view only on its own tab.
   document.getElementById("where").hidden = on;
-  document.getElementById("lead-card").hidden = on;
+  document.getElementById("lead-card").hidden = on && view.tab === "map";
+
   const panel = document.getElementById("battle");
   panel.hidden = !on;
   document.getElementById("map-canvas").hidden = on;
