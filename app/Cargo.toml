@@ -9,6 +9,7 @@ publish = false
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
+serde_json = { version = "1", features = ["preserve_order"] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
