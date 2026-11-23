@@ -423,7 +423,8 @@ function placeAndTime(step) {
 
 // A step's text from its kind (talk, duel, give, ...) and place.
 function stepText(step) {
-  const at = step.at?.length ? placeAndTime(step) : [];
+  // Without a place, a step for another day still says so.
+  const at = step.at?.length ? placeAndTime(step) : step.again ? [" again on another day"] : [];
   // Hand-written text: {at} takes the step's place and time, {map N} that
   // map's name picture, {items N,...} those items' names ("A, B or C").
   if (step.text) {
