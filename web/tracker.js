@@ -1245,7 +1245,7 @@ function bigCard() {
 
 // The battle view's parts, kept from one change to the next so a gauge
 // slides from its last HP: the two big cards and a row per fighter.
-const battleView = { cards: null, rows: new Map(), order: "" };
+const battleView = { cards: null, rows: new Map(), order: "", foe: null };
 
 function fighterRow(fighter) {
   const name = el("span", { class: "name" });
@@ -1319,6 +1319,7 @@ function drawBattle() {
       battleView.cards = null;
       battleView.rows.clear();
       battleView.order = "";
+      battleView.foe = null;
     }
     return;
   }
@@ -1334,7 +1335,12 @@ function drawBattle() {
   const keyed = all.map((fighter, index) => ({ ...fighter, key: `${index}:${fighter.c}:${fighter.variant}` }));
   const allies = keyed.filter(({ team }) => team === side);
   const foes = keyed.filter(({ team, hp }) => team !== side && hp > 0);
-  const target = keyed.find(({ mark, team, hp }) => mark === 2 && (team === side || hp > 0));
+  // The controlled character on the left, an enemy on the right: their
+  // target when it is one, else the enemy shown last while it stands, else
+  // the first standing enemy.
+  const target = foes.find(({ mark }) => mark === 2)
+    ?? foes.find(({ key }) => key === battleView.foe) ?? foes[0];
+  battleView.foe = target?.key;
   if (!battleView.cards) battleView.cards = [bigCard(), bigCard()];
   battleView.cards[0].set(hero);
   battleView.cards[1].set(target);
