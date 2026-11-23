@@ -2377,7 +2377,7 @@
       "side": "human",
       "gates": [
         [{"flag": 1013}, {"possible": 6}, {"routine": [7, 1]}],
-        [{"flag": 1013}, {"possible": 6}, {"routine": [7, 2]}]
+        [{"flag_value": [7514, 2, 1]}, {"flag": 1013}, {"possible": 6}, {"routine": [7, 2]}]
       ],
       "talk": [[{"in_party": 6}], [{"in_party": 6}]],
       "steps": [{"talk": 7, "done": [{"recruited": [7]}], "wait": [{"in_party": 6}]}],
@@ -3934,7 +3934,7 @@
     {
       "character": 47,
       "side": "human",
-      "gates": [[{"routine": [47, 2]}]],
+      "gates": [[{"flag": 1013}, {"jack_level_vs_own": -5}, {"routine": [47, 2]}]],
       "talk": [[]],
       "steps": [{"talk": 47, "at": [[661, 0, 86400]], "done": [{"recruited": [47]}]}],
       "closes": [],
@@ -4234,12 +4234,19 @@
       "character": 56,
       "side": "human",
       "gates": [
-        [{"any": [{"record_value": [56, "field_81", 1]}, {"reach_map": 606}]}, {"routine": [56, 3]}]
+        [
+          {"flag_value": [7502, 2, 2]},
+          {"flag": 1013},
+          {"jack_level_vs_own": -5},
+          {"any": [{"record_value": [56, "field_81", 1]}, {"reach_map": 606}]},
+          {"routine": [56, 3]}
+        ]
       ],
       "talk": [[{"record_compare": [56, "field_81", "==", 1]}]],
       "steps": [
         {
           "go": 606,
+          "at": [[606, 64800, 79200]],
           "done": [{"any": [{"record_compare": [56, "field_81", ">=", 1]}, {"recruited": [56]}]}]
         },
         {"talk": 56, "done": [{"recruited": [56]}]}
@@ -5367,6 +5374,8 @@
       "side": "human",
       "gates": [
         [
+          {"flag": 1013},
+          {"jack_level_vs_own": -5},
           {"any": [{"record_compare": [78, "field_83", "!=", 0]}, {"routine": [78, 2]}]},
           {"routine": [78, 2]}
         ]
@@ -6020,7 +6029,7 @@
           "talk": 158,
           "done": [{"any": [{"record_compare": [128, "field_81", ">=", 2]}, {"recruited": [128]}]}]
         },
-        {"give": [128, 921], "done": [{"recruited": [128]}]}
+        {"give": [128, 921], "done": [{"recruited": [128]}], "wait": [{"has_item": [921, 1]}]}
       ],
       "closes": [],
       "missable": false
@@ -6420,7 +6429,7 @@
     {
       "character": 150,
       "side": "human",
-      "gates": [[{"routine": [150, 2]}]],
+      "gates": [[{"flag": 1013}, {"jack_level_vs_own": -5}, {"routine": [150, 2]}]],
       "talk": [[]],
       "steps": [
         {
@@ -6949,7 +6958,14 @@
       "side": "nonhuman",
       "gates": [[{"jack_level_vs_own": -5}, {"flag": 1013}, {"routine": [185, 1]}]],
       "talk": [[{"record_compare": [185, "field_81", ">=", 1]}, {"has_item": [900, 5]}]],
-      "steps": [{"give": [185, 900], "at": [[247, 0, 86400]], "done": [{"recruited": [185]}]}],
+      "steps": [
+        {
+          "give": [185, 900],
+          "at": [[247, 0, 86400]],
+          "done": [{"recruited": [185]}],
+          "wait": [{"has_item": [900, 5]}]
+        }
+      ],
       "closes": [],
       "missable": false
     },
@@ -7280,7 +7296,14 @@
       "side": "nonhuman",
       "gates": [[{"jack_level_vs_own": -5}, {"flag": 1013}, {"routine": [196, 1]}]],
       "talk": [[{"has_item": [854, 1]}]],
-      "steps": [{"give": [196, 854], "at": [[264, 0, 86400]], "done": [{"recruited": [196]}]}],
+      "steps": [
+        {
+          "give": [196, 854],
+          "at": [[264, 0, 86400]],
+          "done": [{"recruited": [196]}],
+          "wait": [{"has_item": [854, 1]}]
+        }
+      ],
       "closes": [],
       "missable": false
     },
@@ -7475,6 +7498,8 @@
       "side": "nonhuman",
       "gates": [
         [
+          {"flag": 1013},
+          {"jack_level_vs_own": -5},
           {"any": [{"record_value": [202, "field_81", 1]}, {"routine": [202, 2]}]},
           {"routine": [202, 2]}
         ]
@@ -7584,7 +7609,9 @@
         ]
       ],
       "talk": [[{"has_item": [865, 1]}]],
-      "steps": [{"give": [207, 865], "done": [{"recruited": [207]}]}],
+      "steps": [
+        {"give": [207, 865], "done": [{"recruited": [207]}], "wait": [{"has_item": [865, 1]}]}
+      ],
       "closes": [],
       "missable": false
     },
@@ -7615,6 +7642,8 @@
       "side": "nonhuman",
       "gates": [
         [
+          {"flag": 1013},
+          {"jack_level_vs_own": -5},
           {
             "any": [
               {"record_value": [209, "field_81", 3]},
@@ -7745,6 +7774,8 @@
       "side": "nonhuman",
       "gates": [
         [
+          {"flag": 1013},
+          {"jack_level_vs_own": -5},
           {"any": [{"record_value": [202, "field_81", 1]}, {"routine": [202, 2]}]},
           {"routine": [202, 2]}
         ]
@@ -7771,6 +7802,8 @@
       "side": "nonhuman",
       "gates": [
         [
+          {"flag": 1013},
+          {"jack_level_vs_own": -5},
           {"any": [{"record_value": [202, "field_81", 1]}, {"routine": [202, 2]}]},
           {"routine": [202, 2]}
         ]
@@ -7813,7 +7846,12 @@
           "at": [[122, 0, 86400]],
           "done": [{"any": [{"record_compare": [212, "field_81", ">=", 1]}, {"recruited": [212]}]}]
         },
-        {"give": [212, 862], "at": [[122, 0, 86400]], "done": [{"recruited": [212]}]}
+        {
+          "give": [212, 862],
+          "at": [[122, 0, 86400]],
+          "done": [{"recruited": [212]}],
+          "wait": [{"has_item": [862, 50]}]
+        }
       ],
       "closes": [],
       "missable": false
@@ -7877,7 +7915,14 @@
       "side": "nonhuman",
       "gates": [[{"jack_level_vs_own": -5}, {"flag": 1013}, {"routine": [214, 1]}]],
       "talk": [[{"has_item": [161, 1]}]],
-      "steps": [{"give": [214, 161], "at": [[122, 0, 86400]], "done": [{"recruited": [214]}]}],
+      "steps": [
+        {
+          "give": [214, 161],
+          "at": [[122, 0, 86400]],
+          "done": [{"recruited": [214]}],
+          "wait": [{"has_item": [161, 1]}]
+        }
+      ],
       "closes": [],
       "missable": false
     },
@@ -7933,7 +7978,14 @@
       "side": "nonhuman",
       "gates": [[{"jack_level_vs_own": -5}, {"flag": 1013}, {"routine": [217, 1]}]],
       "talk": [[{"has_item": [929, 1]}]],
-      "steps": [{"give": [217, 929], "at": [[297, 0, 86400]], "done": [{"recruited": [217]}]}],
+      "steps": [
+        {
+          "give": [217, 929],
+          "at": [[297, 0, 86400]],
+          "done": [{"recruited": [217]}],
+          "wait": [{"has_item": [929, 1]}]
+        }
+      ],
       "closes": [],
       "missable": false
     },
@@ -8282,7 +8334,7 @@
     {
       "character": 226,
       "side": "nonhuman",
-      "gates": [[{"routine": [226, 1]}]],
+      "gates": [[{"flag": 1013}, {"jack_level_vs_own": -5}, {"routine": [226, 1]}]],
       "talk": [[{"present": 226}, {"record_compare": [226, "field_83", "!=", 0]}]],
       "steps": [{"duel": 226, "at": [[292, 0, 86400]], "done": [{"recruited": [226]}]}],
       "closes": [],
@@ -8775,7 +8827,7 @@
           "talk": 281,
           "done": [{"any": [{"record_compare": [281, "field_81", ">=", 1]}, {"recruited": [281]}]}]
         },
-        {"give": [281, 849], "done": [{"recruited": [281]}]}
+        {"give": [281, 849], "done": [{"recruited": [281]}], "wait": [{"has_item": [849, 1]}]}
       ],
       "closes": [],
       "missable": false
@@ -8849,7 +8901,7 @@
     {
       "character": 287,
       "side": "human",
-      "gates": [[{"routine": [287, 2]}]],
+      "gates": [[{"flag": 1013}, {"jack_level_vs_own": -5}, {"routine": [287, 2]}]],
       "talk": [[]],
       "steps": [
         {
