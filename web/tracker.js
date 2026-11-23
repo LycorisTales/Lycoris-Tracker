@@ -450,7 +450,12 @@ function stepText(step) {
   if (step.talk != null) return el("span", {}, `Talk to ${nameOf(step.talk)}`, ...at);
   if (step.duel != null) return el("span", {}, `Talk to ${nameOf(step.duel)}`, ...at, " and win the duel");
   if (step.give) return el("span", {}, `Give ${nameOf(step.give[0])} ${itemName(step.give[1])}`, ...at);
-  if (step.go != null) return el("span", {}, "Go to ", plate(step.go));
+  if (step.go != null) {
+    // A go step's windows are on its own map: only their times.
+    const times = (step.at ?? []).filter(([, from, to]) => !(from === 0 && to === 86400))
+      .map(([, from, to]) => `${clock(from)}–${clock(to)}`);
+    return el("span", {}, "Go to ", plate(step.go), ...(times.length ? [`, ${times.join(" / ")}`] : []));
+  }
   return "";
 }
 
