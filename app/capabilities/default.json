@@ -2,5 +2,9 @@
   "identifier": "default",
   "description": "The tracker window: app events and commands.",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": [
+    "core:default",
+    "core:window:allow-is-fullscreen",
+    "core:window:allow-set-fullscreen"
+  ]
 }

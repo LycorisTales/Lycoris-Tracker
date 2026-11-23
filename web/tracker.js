@@ -880,6 +880,44 @@ function showTab(name) {
   drawMap();
 }
 
+// ---------------------------------------------------------------- fullscreen
+
+// Whether the window fills the screen: the app's own window, or in a browser
+// the page.
+async function isFullscreen() {
+  if (app) return app.window.getCurrentWindow().isFullscreen();
+  return document.fullscreenElement != null;
+}
+
+async function toggleFullscreen() {
+  const on = !(await isFullscreen());
+  if (app) await app.window.getCurrentWindow().setFullscreen(on);
+  else if (on) await document.documentElement.requestFullscreen();
+  else await document.exitFullscreen();
+  await showFullscreen();
+}
+
+async function showFullscreen() {
+  document.getElementById("fullscreen").classList.toggle("on", await isFullscreen());
+}
+
+// The corner button, and in the app F11 (a browser has its own).
+function setUpFullscreen() {
+  const button = document.getElementById("fullscreen");
+  button.hidden = !app && !document.fullscreenEnabled;
+  button.addEventListener("click", () => toggleFullscreen().catch(() => {}));
+  if (app) {
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "F11") return;
+      event.preventDefault();
+      toggleFullscreen().catch(() => {});
+    });
+    window.addEventListener("resize", () => showFullscreen().catch(() => {}));
+  } else {
+    document.addEventListener("fullscreenchange", () => showFullscreen());
+  }
+}
+
 // ---------------------------------------------------------------- map
 
 // Floor plans by map number, as the game serves them (null: none).
@@ -1746,6 +1784,7 @@ async function start() {
       draw();
     });
   }
+  setUpFullscreen();
   view.data = await fetch("data/recruits.json").then((response) => response.json());
   // The items each map's scripts give (chests, pots, crates), by map.
   view.items = await fetch("data/items.json").then((response) => (response.ok ? response.json() : {}))
