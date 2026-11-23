@@ -983,7 +983,122 @@ function usableExits(map, floor) {
       exits.get(exit).triangles.push(triangle);
     });
   }
-  return [...exits.values()];
+  // One entry per spot: an exit's trigger floor in separate places (a stair
+  // at each end of a room) gets a label at each.
+  return [...exits.entries()].flatMap(([exit, { destination, triangles }]) =>
+    touchingParts(triangles).map((part) => ({ exit, destination, triangles: part })));
+}
+
+// An exit's spots Jack can walk onto, when it has several: spread from the
+// map's main floor (its largest stretch without exit triggers) across
+// triangles that share an edge, stopping at any trigger, which takes Jack
+// off the map. A spot the spread never reaches lies past another exit.
+function reachedSpots(spots, floor) {
+  if (!spots.some((spot) => spots.some((other) => other !== spot && other.exit === spot.exit))) return spots;
+  const triangles = [];
+  for (const group of floor.groups) {
+    if (group.kind !== 0 || group.off) continue;
+    const [ox, oz] = group.origin;
+    for (let i = 0; i + 6 < group.triangles.length; i += 7) {
+      const t = group.triangles;
+      const corners = [[t[i] + ox, t[i + 1] + oz], [t[i + 2] + ox, t[i + 3] + oz], [t[i + 4] + ox, t[i + 5] + oz]];
+      const exit = group.exits?.[i / 7] ?? 0;
+      triangles.push({ corners, trigger: exit >= 1 && exit <= 100 });
+    }
+  }
+  const key = ([x, z]) => `${Math.round(x)},${Math.round(z)}`;
+  const byEdge = new Map();
+  triangles.forEach((triangle, index) => {
+    const [a, b, c] = triangle.corners.map(key);
+    for (const edge of [[a, b], [b, c], [c, a]]) {
+      const name = edge.sort().join("|");
+      if (!byEdge.has(name)) byEdge.set(name, []);
+      byEdge.get(name).push(index);
+    }
+  });
+  const neighbours = (index) => {
+    const [a, b, c] = triangles[index].corners.map(key);
+    return [[a, b], [b, c], [c, a]].flatMap((edge) => byEdge.get(edge.sort().join("|")) ?? []);
+  };
+  // Stretches of floor without triggers; the largest is the main floor.
+  const stretch = new Array(triangles.length).fill(-1);
+  const sizes = [];
+  triangles.forEach((triangle, start) => {
+    if (triangle.trigger || stretch[start] >= 0) return;
+    const id = sizes.length;
+    let size = 0;
+    const queue = [start];
+    stretch[start] = id;
+    while (queue.length) {
+      const index = queue.pop();
+      size++;
+      for (const next of neighbours(index)) {
+        if (stretch[next] < 0 && !triangles[next].trigger) {
+          stretch[next] = id;
+          queue.push(next);
+        }
+      }
+    }
+    sizes.push(size);
+  });
+  const main = sizes.indexOf(Math.max(...sizes));
+  const reached = new Set();
+  triangles.forEach((triangle, index) => {
+    if (triangle.trigger && neighbours(index).some((next) => stretch[next] === main)) {
+      reached.add(triangle.corners.map(key).join(";"));
+    }
+  });
+  const reaches = (spot) => spot.triangles.some((corners) => reached.has(corners.map(key).join(";")));
+  return spots.filter((spot) => {
+    const same = spots.filter((other) => other.exit === spot.exit);
+    if (same.length < 2 || reaches(spot)) return true;
+    return !same.some(reaches);
+  });
+}
+
+// Triangles split into the spots they form: those that touch, corner to
+// corner, or lie within a short gap of each other (one doorway's floor
+// pieces need not share corners).
+function touchingParts(triangles) {
+  const parts = cornerParts(triangles);
+  const box = (part) => {
+    const xs = part.flat().map(([x]) => x);
+    const zs = part.flat().map(([, z]) => z);
+    return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
+  };
+  const near = (a, b) => Math.hypot(Math.max(0, a[0] - b[2], b[0] - a[2]), Math.max(0, a[1] - b[3], b[1] - a[3])) < 250;
+  for (let merged = true; merged;) {
+    merged = false;
+    for (let i = 0; i < parts.length && !merged; i++) {
+      for (let j = i + 1; j < parts.length && !merged; j++) {
+        if (near(box(parts[i]), box(parts[j]))) {
+          parts[i] = parts[i].concat(parts.splice(j, 1)[0]);
+          merged = true;
+        }
+      }
+    }
+  }
+  return parts;
+}
+
+function cornerParts(triangles) {
+  const parent = triangles.map((_, i) => i);
+  const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  const owner = new Map();
+  triangles.forEach((triangle, i) => {
+    for (const [x, z] of triangle) {
+      const key = `${Math.round(x)},${Math.round(z)}`;
+      if (owner.has(key)) parent[find(i)] = find(owner.get(key));
+      else owner.set(key, i);
+    }
+  });
+  const parts = new Map();
+  triangles.forEach((triangle, i) => {
+    const root = find(i);
+    if (!parts.has(root)) parts.set(root, []);
+    parts.get(root).push(triangle);
+  });
+  return [...parts.values()];
 }
 
 function floorOf(map) {
@@ -1492,7 +1607,7 @@ function drawMap() {
   // Exits Jack can take: their trigger floor shaded, and the destination's
   // name plate beside it.
   {
-    for (const { destination, triangles } of usableExits(map, floor)) {
+    for (const { destination, triangles } of reachedSpots(usableExits(map, floor), floor)) {
       let [cx, cz] = [0, 0];
       for (const triangle of triangles) {
         cx += (triangle[0][0] + triangle[1][0] + triangle[2][0]) / 3 / triangles.length;
