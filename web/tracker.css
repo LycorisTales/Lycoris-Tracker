@@ -45,11 +45,11 @@ button { font: inherit; color: inherit; }
 
 .sheet {
   display: grid;
-  grid-template-columns: 170px 1fr;
+  /* The tabs keep to the window's left edge, as the camp's do to the
+     screen's; a wide window leaves its room right of the content. */
+  grid-template-columns: 170px minmax(0, 1178px);
   grid-template-areas: "tabs top" "tabs main";
   gap: 8px 28px;
-  max-width: 1400px;
-  margin: 0 auto;
   padding: 20px 24px 48px 0;
 }
 
