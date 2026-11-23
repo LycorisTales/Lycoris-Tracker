@@ -2741,7 +2741,7 @@
           "at": [[509, 29400, 39000], [509, 63000, 73200]]
         },
         {
-          "text": "Pick up the {items 892} at {map 249} between 19:00 and 04:00",
+          "text": "Pick up the {items 892} at {map 249} between 19:00 and 05:00",
           "done": [{"any": [{"record_compare": [16, "field_81", ">=", 2]}, {"recruited": [16]}]}]
         },
         {
@@ -2815,7 +2815,7 @@
           ]
         },
         {
-          "text": "Talk to Oleg",
+          "text": "Talk to Oleg{at}",
           "talk": 167,
           "done": [
             {
@@ -2826,7 +2826,8 @@
               ]
             }
           ],
-          "wait": [{"flag_clear": 1989}]
+          "wait": [{"flag_clear": 1989}],
+          "at": [[31, 61200, 21600]]
         },
         {
           "text": "Or, once Oleg has left, take the {items 967} from the shelf at {map 30}",
@@ -3113,9 +3114,14 @@
         },
         {
           "talk": 295,
-          "done": [{"any": [{"record_compare": [25, "field_81", ">=", 2]}, {"recruited": [25]}]}]
+          "done": [{"any": [{"record_compare": [25, "field_81", ">=", 2]}, {"recruited": [25]}]}],
+          "at": [[80, 14400, 35100], [64, 36000, 73200]]
         },
-        {"talk": 25, "done": [{"recruited": [25]}]}
+        {
+          "talk": 25,
+          "done": [{"recruited": [25]}],
+          "at": [[748, 83400, 18000], [530, 34500, 44700], [532, 46200, 67500]]
+        }
       ],
       "closes": [],
       "missable": false
@@ -3844,6 +3850,7 @@
         },
         {
           "talk": 41,
+          "again": true,
           "done": [{"record_compare": [41, "field_81", ">=", 4]}],
           "at": [[986, 61800, 68400]]
         },
@@ -3958,7 +3965,7 @@
           "done": [{"any": [{"record_compare": [48, "field_81", ">=", 1]}, {"recruited": [48]}]}],
           "text": "Talk to Ernest and lend him one of these records: {items 743,744,745,746,747,748,749,751,752,753,754,755,756,757,758,759,760,761,762,763,764,765,766,767,768,769,770,771,772}"
         },
-        {"talk": 48, "done": [{"recruited": [48]}]}
+        {"talk": 48, "done": [{"recruited": [48]}], "again": true}
       ],
       "closes": [],
       "missable": false
@@ -4337,6 +4344,7 @@
       "gates": [
         [
           {"routine": [60, 1]},
+          {"jack_level_vs_own": -5},
           {"flag": 1045},
           {"flag_value_min": [7500, 2, 1]},
           {"flag_value_min": [7502, 2, 1]}
@@ -4347,7 +4355,6 @@
         {
           "text": "Talk to Nalshay",
           "talk": 291,
-          "any_order": true,
           "done": [{"any": [{"flag": 4713}, {"recruited": [60]}]}],
           "wait": [{"flag": 1045}]
         },
@@ -5017,7 +5024,7 @@
           "done": [{"any": [{"record_compare": [72, "field_81", ">=", 1]}, {"recruited": [72]}]}]
         },
         {
-          "text": "Find the {items 915} in {map 8}",
+          "text": "Find the {items 915} in {map 8} between 00:05 and 06:00",
           "image": "ortoroz-fragments",
           "done": [
             {
@@ -5029,7 +5036,7 @@
           ]
         },
         {
-          "text": "Find the {items 915} in {map 46}",
+          "text": "Find the {items 915} in {map 46} between 00:05 and 06:00",
           "done": [
             {
               "any": [
@@ -5040,7 +5047,7 @@
           ]
         },
         {
-          "text": "Find the {items 915} in {map 61}",
+          "text": "Find the {items 915} in {map 61} between 00:05 and 06:00",
           "done": [
             {
               "any": [
@@ -5051,7 +5058,7 @@
           ]
         },
         {
-          "text": "Find the {items 915} in {map 86}",
+          "text": "Find the {items 915} in {map 86} between 00:05 and 06:00",
           "done": [
             {
               "any": [
@@ -5381,7 +5388,7 @@
         ]
       ],
       "talk": [[{"present": 78}, {"record_compare": [78, "field_83", "!=", 0]}]],
-      "steps": [{"duel": 78, "done": [{"recruited": [78]}]}],
+      "steps": [{"duel": 78, "done": [{"recruited": [78]}], "at": [[423, 46800, 54000]]}],
       "closes": [],
       "missable": false
     },
@@ -5689,9 +5696,10 @@
           "at": [[784, 83400, 9600]]
         },
         {
-          "text": "Talk to Nask",
+          "text": "Talk to Nask{at}",
           "talk": 125,
-          "done": [{"any": [{"record_compare": [84, "field_81", ">=", 3]}, {"recruited": [84]}]}]
+          "done": [{"any": [{"record_compare": [84, "field_81", ">=", 3]}, {"recruited": [84]}]}],
+          "at": [[569, 21600, 82800], [570, 82800, 21600]]
         },
         {
           "text": "Give Eon {items 919}{at}",
@@ -5770,13 +5778,15 @@
         {
           "text": "Talk to Nina{at}, answer \"Okay\" and duel her, win or lose",
           "talk": 94,
-          "done": [{"any": [{"record_compare": [94, "field_81", ">=", 1]}, {"recruited": [94]}]}]
+          "done": [{"any": [{"record_compare": [94, "field_81", ">=", 1]}, {"recruited": [94]}]}],
+          "at": [[208, 52500, 68400]]
         },
         {
           "text": "Talk to Nina{at}, answer \"Okay\" and duel her, win or lose",
           "talk": 94,
           "again": true,
-          "done": [{"recruited": [94]}]
+          "done": [{"recruited": [94]}],
+          "at": [[208, 52500, 68400]]
         }
       ],
       "closes": [],
@@ -5959,14 +5969,16 @@
       "talk": [[{"record_compare": [123, "field_81", "==", 4]}]],
       "steps": [
         {
-          "text": "Talk to Bligh",
+          "text": "Talk to Bligh{at}",
           "talk": 123,
-          "done": [{"any": [{"record_compare": [123, "field_81", ">=", 1]}, {"recruited": [123]}]}]
+          "done": [{"any": [{"record_compare": [123, "field_81", ">=", 1]}, {"recruited": [123]}]}],
+          "at": [[1, 22200, 64800], [379, 64800, 22200]]
         },
         {
-          "text": "Talk to Brie and win the duel",
+          "text": "Talk to Brie{at} and win the duel",
           "talk": 204,
-          "done": [{"any": [{"record_compare": [123, "field_81", ">=", 3]}, {"recruited": [123]}]}]
+          "done": [{"any": [{"record_compare": [123, "field_81", ">=", 3]}, {"recruited": [123]}]}],
+          "at": [[121, 0, 86400]]
         },
         {
           "text": "Pick up {items 932} in the rubble at {map 122}",
@@ -6027,7 +6039,8 @@
         },
         {
           "talk": 158,
-          "done": [{"any": [{"record_compare": [128, "field_81", ">=", 2]}, {"recruited": [128]}]}]
+          "done": [{"any": [{"record_compare": [128, "field_81", ">=", 2]}, {"recruited": [128]}]}],
+          "at": [[71, 24000, 36600], [64, 38100, 54000], [71, 57000, 75900]]
         },
         {"give": [128, 921], "done": [{"recruited": [128]}], "wait": [{"has_item": [921, 1]}]}
       ],
@@ -6058,13 +6071,14 @@
       "talk": [[{"record_compare": [137, "field_81", "==", 4]}]],
       "steps": [
         {
-          "text": "Talk to Elef",
+          "text": "Talk to Elef{at}",
           "talk": 137,
           "done": [{"any": [{"record_compare": [137, "field_81", ">=", 1]}, {"recruited": [137]}]}],
-          "wait": [{"flag_value": [7528, 2, 2]}]
+          "wait": [{"flag_value": [7528, 2, 2]}],
+          "at": [[7, 22800, 47700], [7, 55200, 76500]]
         },
         {
-          "text": "Talk to Virginia",
+          "text": "Talk to Virginia{at}",
           "talk": 121,
           "done": [
             {
@@ -6074,18 +6088,21 @@
                 {"recruited": [137]}
               ]
             }
-          ]
+          ],
+          "at": [[571, 33300, 12000]]
         },
         {
-          "text": "Give Elef the {items 925}",
+          "text": "Give Elef the {items 925}{at}",
           "talk": 137,
           "done": [{"any": [{"record_compare": [137, "field_81", ">=", 4]}, {"recruited": [137]}]}],
-          "wait": [{"has_item": [925, 1]}]
+          "wait": [{"has_item": [925, 1]}],
+          "at": [[7, 22800, 47700], [7, 55200, 76500]]
         },
         {
-          "text": "Talk to Elef once the bridge is finished",
+          "text": "Talk to Elef{at} once the bridge is finished",
           "talk": 137,
-          "done": [{"recruited": [137]}]
+          "done": [{"recruited": [137]}],
+          "at": [[572, 44700, 8100], [574, 9600, 43200]]
         }
       ],
       "closes": [
@@ -6126,13 +6143,14 @@
       "talk": [[{"record_compare": [137, "field_81", "==", 4]}]],
       "steps": [
         {
-          "text": "Talk to Elef",
+          "text": "Talk to Elef{at}",
           "talk": 137,
           "done": [{"any": [{"record_compare": [137, "field_81", ">=", 1]}, {"recruited": [138]}]}],
-          "wait": [{"flag_value": [7528, 2, 2]}]
+          "wait": [{"flag_value": [7528, 2, 2]}],
+          "at": [[7, 22800, 47700], [7, 55200, 76500]]
         },
         {
-          "text": "Talk to Virginia",
+          "text": "Talk to Virginia{at}",
           "talk": 121,
           "done": [
             {
@@ -6142,18 +6160,21 @@
                 {"recruited": [138]}
               ]
             }
-          ]
+          ],
+          "at": [[571, 33300, 12000]]
         },
         {
-          "text": "Give Elef the {items 925}",
+          "text": "Give Elef the {items 925}{at}",
           "talk": 137,
           "done": [{"any": [{"record_compare": [137, "field_81", ">=", 4]}, {"recruited": [138]}]}],
-          "wait": [{"has_item": [925, 1]}]
+          "wait": [{"has_item": [925, 1]}],
+          "at": [[7, 22800, 47700], [7, 55200, 76500]]
         },
         {
-          "text": "Talk to Elef once the bridge is finished",
+          "text": "Talk to Elef{at} once the bridge is finished",
           "talk": 137,
-          "done": [{"recruited": [138]}]
+          "done": [{"recruited": [138]}],
+          "at": [[572, 44700, 8100], [574, 9600, 43200]]
         }
       ],
       "closes": [
@@ -6194,13 +6215,14 @@
       "talk": [[{"record_compare": [137, "field_81", "==", 4]}]],
       "steps": [
         {
-          "text": "Talk to Elef",
+          "text": "Talk to Elef{at}",
           "talk": 137,
           "done": [{"any": [{"record_compare": [137, "field_81", ">=", 1]}, {"recruited": [139]}]}],
-          "wait": [{"flag_value": [7528, 2, 2]}]
+          "wait": [{"flag_value": [7528, 2, 2]}],
+          "at": [[7, 22800, 47700], [7, 55200, 76500]]
         },
         {
-          "text": "Talk to Virginia",
+          "text": "Talk to Virginia{at}",
           "talk": 121,
           "done": [
             {
@@ -6210,18 +6232,21 @@
                 {"recruited": [139]}
               ]
             }
-          ]
+          ],
+          "at": [[571, 33300, 12000]]
         },
         {
-          "text": "Give Elef the {items 925}",
+          "text": "Give Elef the {items 925}{at}",
           "talk": 137,
           "done": [{"any": [{"record_compare": [137, "field_81", ">=", 4]}, {"recruited": [139]}]}],
-          "wait": [{"has_item": [925, 1]}]
+          "wait": [{"has_item": [925, 1]}],
+          "at": [[7, 22800, 47700], [7, 55200, 76500]]
         },
         {
-          "text": "Talk to Elef once the bridge is finished",
+          "text": "Talk to Elef{at} once the bridge is finished",
           "talk": 137,
-          "done": [{"recruited": [139]}]
+          "done": [{"recruited": [139]}],
+          "at": [[572, 44700, 8100], [574, 9600, 43200]]
         }
       ],
       "closes": [
@@ -6532,7 +6557,12 @@
           "done": [{"any": [{"record_value": [153, "field_81", 1]}, {"recruited": [153]}]}],
           "at": [[83, 0, 86400]]
         },
-        {"text": "Talk to Wal", "talk": 153, "done": [{"recruited": [153]}]}
+        {
+          "text": "Talk to Wal{at}",
+          "talk": 153,
+          "done": [{"recruited": [153]}],
+          "at": [[80, 25800, 36300], [80, 37200, 62100], [80, 62700, 79800], [375, 79800, 25800]]
+        }
       ],
       "closes": [],
       "missable": false
@@ -7349,7 +7379,7 @@
           "done": [{"any": [{"record_compare": [198, "field_81", ">=", 2]}, {"recruited": [198]}]}],
           "text": "Talk to Martinez and give him one of these records: {items 723,724,725,726,727,728,729,730,731,732,733,734,735,736,737,738,741,742,750}"
         },
-        {"talk": 198, "done": [{"recruited": [198]}]}
+        {"talk": 198, "done": [{"recruited": [198]}], "again": true}
       ],
       "closes": [],
       "missable": false
@@ -7618,7 +7648,7 @@
     {
       "character": 208,
       "side": "nonhuman",
-      "gates": [[{"routine": [208, 1]}]],
+      "gates": [[{"routine": [208, 1]}, {"jack_level_vs_own": -5}]],
       "talk": [[{"present": 208}, {"record_compare": [208, "field_81", ">=", 6]}]],
       "steps": [
         {
@@ -7843,7 +7873,7 @@
       "steps": [
         {
           "talk": 212,
-          "at": [[122, 0, 86400]],
+          "at": [[122, 14400, 28200], [122, 43200, 57000], [122, 72000, 86400]],
           "done": [{"any": [{"record_compare": [212, "field_81", ">=", 1]}, {"recruited": [212]}]}]
         },
         {
@@ -8825,7 +8855,8 @@
       "steps": [
         {
           "talk": 281,
-          "done": [{"any": [{"record_compare": [281, "field_81", ">=", 1]}, {"recruited": [281]}]}]
+          "done": [{"any": [{"record_compare": [281, "field_81", ">=", 1]}, {"recruited": [281]}]}],
+          "at": [[1, 21600, 70200], [380, 70200, 21600]]
         },
         {"give": [281, 849], "done": [{"recruited": [281]}], "wait": [{"has_item": [849, 1]}]}
       ],
@@ -8964,7 +8995,12 @@
           "done": [{"any": [{"record_value": [293, "field_81", 1]}, {"recruited": [293]}]}],
           "at": [[83, 0, 86400]]
         },
-        {"text": "Talk to Bran", "talk": 293, "done": [{"recruited": [293]}]}
+        {
+          "text": "Talk to Bran{at}",
+          "talk": 293,
+          "done": [{"recruited": [293]}],
+          "at": [[80, 25500, 36600], [80, 37500, 60900], [80, 61500, 80100], [375, 80100, 25500]]
+        }
       ],
       "closes": [],
       "missable": false
@@ -9024,7 +9060,12 @@
           "done": [{"any": [{"record_compare": [300, "field_81", ">=", 2]}, {"recruited": [300]}]}],
           "at": [[83, 0, 86400]]
         },
-        {"text": "Talk to Garcia", "talk": 300, "done": [{"recruited": [300]}]}
+        {
+          "text": "Talk to Garcia{at}",
+          "talk": 300,
+          "done": [{"recruited": [300]}],
+          "at": [[80, 25200, 36900], [80, 37800, 59700], [80, 60300, 80100], [372, 80100, 25200]]
+        }
       ],
       "closes": [],
       "missable": false
