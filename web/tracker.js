@@ -1533,9 +1533,11 @@ function mapHover(event) {
   event.currentTarget.title = mapMarkAt(event)?.title ?? "";
 }
 
+// A tap on an empty spot closes the name shown.
 function mapTap(event) {
   const title = mapMarkAt(event)?.title;
   if (title) showTip(event, title);
+  else document.getElementById("tip").hidden = true;
 }
 
 // ---------------------------------------------------------------- feed
