@@ -1310,7 +1310,6 @@ function drawBattle() {
   // the battle view only on its own tab.
   document.getElementById("where").hidden = on;
   document.getElementById("lead-card").hidden = on && view.tab === "map";
-
   const panel = document.getElementById("battle");
   panel.hidden = !on;
   document.getElementById("map-canvas").hidden = on;
@@ -1785,6 +1784,10 @@ async function start() {
     });
   }
   setUpFullscreen();
+  // No browser menu on right click, but text boxes keep theirs (paste).
+  document.addEventListener("contextmenu", (event) => {
+    if (!event.target.closest("input, textarea")) event.preventDefault();
+  });
   view.data = await fetch("data/recruits.json").then((response) => response.json());
   // The items each map's scripts give (chests, pots, crates), by map.
   view.items = await fetch("data/items.json").then((response) => (response.ok ? response.json() : {}))
