@@ -544,6 +544,18 @@ function portraitUrl(c) {
   return `${artUrl(`portrait/${c}.png`)}?v=${(hash >>> 0).toString(36)}`;
 }
 
+// A character's battle card, tagged so it is fetched again when anything the
+// card draws changes: face (worn armour), name, level, skill and rank, ailment.
+function cardUrl(c, variant, down) {
+  const url = artUrl(`card/${c}/${variant}/${down ? 1 : 0}.png`);
+  if (c >= (view.state?.records.length ?? 0)) return url;
+  const bytes = record(c);
+  let hash = 0;
+  for (const at of [0x11, 0x25, 0x54, 0x58, 0x59, 0x77]) hash = (hash * 31 + (bytes[at] ?? 0)) | 0;
+  for (let at = 0x2c; at < 0x4c; at++) hash = (hash * 31 + (bytes[at] ?? 0)) | 0;
+  return `${url}?v=${(hash >>> 0).toString(36)}`;
+}
+
 // Pictures already loaded, by address: redrawing reuses them instead of
 // loading them again.
 const pictures = new Map();
@@ -1174,7 +1186,7 @@ function bigCard() {
       if (!fighter) return;
       const { c, variant, hp, max } = fighter;
       card.alt = fighterName(fighter);
-      swapPicture(card, artUrl(`card/${c}/${variant}/${hp === 0 ? 1 : 0}.png`));
+      swapPicture(card, cardUrl(c, variant, hp === 0));
       const layout = view.hpLayout;
       if (layout) {
         const [cx0, cy0, cx1, cy1] = layout.card;
