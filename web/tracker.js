@@ -257,7 +257,7 @@ function available(r) {
   // has not placed on any map is not there yet (recruits met only through
   // their own event, like Valkyrie, have no map).
   const at = r.site_map ?? view.state.person_maps[r.character];
-  const goes = r.site_map ? [] : view.data.routine_maps?.[r.character]?.[view.state.routines[r.character]] ?? [];
+  const goes = r.site_map ? [] : todaysStops(r.character).map(([, , map]) => map).filter(Boolean);
   if (!view.storyOnly && (at ? !reachable(at) && !goes.some(reachable) : storyEvent() !== 0)) return false;
   // A step still to do somewhere Jack cannot get to yet (an area the story
   // has not opened): not listed until it opens.
@@ -413,6 +413,67 @@ function words(check, self) {
 const plate = (map) => el("img", { class: "map-name", src: artUrl(`map/${map}.png`), alt: `map ${map}` });
 const clock = (seconds) =>
   `${String(Math.floor(seconds / 3600) % 24).padStart(2, "0")}:${String(Math.floor(seconds / 60) % 60).padStart(2, "0")}`;
+
+// The time of day, in seconds since midnight.
+function daySeconds() {
+  const day = view.dayTicks ?? 5184000;
+  return Math.floor(((view.state.clock >>> 0) % day) / (day / 86400));
+}
+
+// Where c's routine list for today puts them: [from, to, map] per stop, in
+// seconds of the day (map 0: on no map).
+function todaysStops(c) {
+  const moves = view.data.schedules?.[c]?.[view.state.routines[c]] ?? [];
+  return moves.map(([from, map], index) => [from, moves[index + 1]?.[0] ?? 86400, map]);
+}
+
+// A map's name picture by its bytes: an area's rooms share one name, and so
+// one picture. Until it has loaded, the map's own number stands in; the open
+// sheet is drawn again once it has.
+const plateKeys = new Map();
+
+function plateKey(map) {
+  if (!plateKeys.has(map)) {
+    plateKeys.set(map, `map ${map}`);
+    fetch(artUrl(`map/${map}.png`))
+      .then((response) => (response.ok ? response.arrayBuffer() : null))
+      .then((buffer) => {
+        if (!buffer) return;
+        let hash = 2166136261;
+        for (const byte of new Uint8Array(buffer)) hash = Math.imul(hash ^ byte, 16777619);
+        plateKeys.set(map, `${buffer.byteLength}:${hash >>> 0}`);
+        if (view.open != null && view.state) openDetail(view.open);
+      })
+      .catch(() => {});
+  }
+  return plateKeys.get(map);
+}
+
+// Today's stops as rows, one per place (rooms under one name together), the
+// ones over greyed and the current one marked; all greyed while a story event
+// or the party keeps them from it.
+function scheduleList(c) {
+  const stops = [];
+  let previous = 0;
+  for (const [from, to, map] of todaysStops(c)) {
+    if (map && previous && plateKey(map) === plateKey(previous)) stops.at(-1)[1] = to;
+    else if (map) stops.push([from, to, map]);
+    previous = map;
+  }
+  if (!stops.length) return null;
+  const now = daySeconds();
+  const held = storyEvent() !== 0 || view.state.party.includes(c);
+  const row = ([from, to, map]) => [`${clock(from)}–${clock(to)} `, plate(map)];
+  // Closed, it shows the stop they are at (or the next one); open, the day.
+  const current = stops.find(([, to]) => to > now) ?? stops.at(-1);
+  const list = el("details", { class: held ? "schedule held" : "schedule" },
+    el("summary", {}, ...row(current)),
+    el("ul", {}, ...stops.map((stop) =>
+      el("li", { class: stop[1] <= now ? "past" : stop[0] <= now ? "now" : "" }, ...row(stop)))));
+  list.open = view.scheduleOpen;
+  list.addEventListener("toggle", () => { view.scheduleOpen = list.open; });
+  return list;
+}
 
 // A step's windows on maps Jack can get to (a house he cannot enter is left
 // out); all of them while none is open yet.
@@ -735,6 +796,7 @@ function drawTop() {
   if (!view.state) {
     shown.delete("where");
     where.textContent = "";
+    drawClock();
     setText(counts, "");
     lead.removeAttribute("src");
     return;
@@ -747,10 +809,22 @@ function drawTop() {
       ? [picture(artUrl(`map/${view.state.map}.png`), { class: "map-name", alt: "" })]
       : []));
   }
+  drawClock();
   setText(counts, `Recruited ${have} / ${total}`);
   counts.hidden = view.tab === "map";
   const url = portraitUrl(view.state.current_character);
   if (lead.getAttribute("src") !== url) lead.src = url;
+}
+
+// The time of day, HH:MM; whether it changed.
+function drawClock() {
+  const node = document.getElementById("clock");
+  node.hidden = !view.state;
+  const text = view.state ? clock(daySeconds()) : "";
+  if (node.dataset.text === text) return false;
+  setText(node, text);
+  glyphs(node);
+  return true;
 }
 
 function draw() {
@@ -797,6 +871,33 @@ function checkItem(check, c) {
 function openDetail(c) {
   view.open = c;
   const r = entry(c);
+  const body = r ? recruitDetail(r) : [];
+  const map = view.state.person_maps[c];
+  if (map) {
+    body.push(el("p", { class: "where" }, "Now at ",
+      el("img", { class: "map-name", src: artUrl(`map/${map}.png`), alt: `map ${map}` })));
+  }
+  const schedule = scheduleList(c);
+  if (schedule) body.push(schedule);
+  const signature = `${c}|${body.map((node) => node.outerHTML).join("")}`;
+  if (!changed("detail", signature)) return;
+  setText(document.getElementById("detail-name"), nameOf(c));
+  // The portrait carries the name; the written one stands in when it fails.
+  const image = document.getElementById("detail-card");
+  if (image.getAttribute("src") !== portraitUrl(c)) {
+    image.onload = () => image.classList.add("named");
+    image.onerror = () => image.classList.remove("named");
+    image.src = portraitUrl(c);
+  }
+  document.getElementById("detail-body").replaceChildren(...body);
+  // In the disc's glyphs from the start, not at the next game update.
+  glyphs(document.getElementById("detail"));
+  document.getElementById("detail").hidden = false;
+}
+
+// A recruit's state, requirements and steps.
+function recruitDetail(r) {
+  const c = r.character;
   const body = [];
   const gates = r.gates.length ? r.gates : [[]];
   const best = gates.find((gate) => allHold(gate, c)) ?? gates[0];
@@ -849,25 +950,7 @@ function openDetail(c) {
         el("ul", { class: "checks" }, ...talk.map((check) => checkItem(check, c))));
     }
   }
-  const map = view.state.person_maps[c];
-  if (map) {
-    body.push(el("p", { class: "where" }, "Now at ",
-      el("img", { class: "map-name", src: artUrl(`map/${map}.png`), alt: `map ${map}` })));
-  }
-  const signature = `${c}|${body.map((node) => node.outerHTML).join("")}`;
-  if (!changed("detail", signature)) return;
-  setText(document.getElementById("detail-name"), nameOf(c));
-  // The portrait carries the name; the written one stands in when it fails.
-  const image = document.getElementById("detail-card");
-  if (image.getAttribute("src") !== portraitUrl(c)) {
-    image.onload = () => image.classList.add("named");
-    image.onerror = () => image.classList.remove("named");
-    image.src = portraitUrl(c);
-  }
-  document.getElementById("detail-body").replaceChildren(...body);
-  // In the disc's glyphs from the start, not at the next game update.
-  glyphs(document.getElementById("detail"));
-  document.getElementById("detail").hidden = false;
+  return body;
 }
 
 // A step's picture at full size over the page (the app opens no new
@@ -885,6 +968,7 @@ function closePicture() {
 
 function closeDetail() {
   view.open = null;
+  view.scheduleOpen = false;
   shown.delete("detail");
   document.getElementById("detail").hidden = true;
 }
@@ -1703,7 +1787,7 @@ function drawMap() {
       g.arc(px, py, 5, 0, Math.PI * 2);
       g.fill();
     }
-    view.mapMarks.push({ px, py, r: face ? size / 2 : 6, title: view.names.characters[c] ? nameOf(c) : "" });
+    view.mapMarks.push({ px, py, r: face ? size / 2 : 6, title: view.names.characters[c] ? nameOf(c) : "", character: c });
   }
   if (moving) redrawMap();
 }
@@ -1721,11 +1805,13 @@ function mapHover(event) {
   event.currentTarget.title = mapMarkAt(event)?.title ?? "";
 }
 
-// A tap on an empty spot closes the name shown.
+// A tap on someone with a daily routine opens their sheet; on an item or
+// anyone else, their name; on an empty spot it closes the name shown.
 function mapTap(event) {
-  const title = mapMarkAt(event)?.title;
-  if (title) showTip(event, title);
-  else document.getElementById("tip").hidden = true;
+  const mark = mapMarkAt(event);
+  document.getElementById("tip").hidden = true;
+  if (mark?.character != null && (entry(mark.character) || scheduleList(mark.character))) openDetail(mark.character);
+  else if (mark?.title) showTip(event, mark.title);
 }
 
 // ---------------------------------------------------------------- feed
@@ -1820,8 +1906,11 @@ function addressForm() {
 
 function connect() {
   const feed = feedSource();
-  feed.addEventListener("hello", () => {
+  feed.addEventListener("hello", (event) => {
     view.connected = true;
+    view.dayTicks = JSON.parse(event.data).day_ticks;
+    // Map names come from the game just reached.
+    plateKeys.clear();
     // The card layout comes from the game just reached.
     view.hpLayout = null;
     // In the app the art comes from the game just found: what failed before
@@ -1853,6 +1942,8 @@ function connect() {
     // Moving characters redraw the map alone.
     else if (Object.hasOwn(change, "actors") || Object.hasOwn(change, "landscape")) redrawMap();
     if (quiet && Object.hasOwn(change, "battle")) drawMap();
+    // Each new minute: the clock, and the open sheet's stops.
+    if (quiet && Object.hasOwn(change, "clock") && drawClock() && view.open != null) openDetail(view.open);
   });
   // The game closed: nothing it showed holds any more. The feed reconnects
   // on its own when the game runs again.
