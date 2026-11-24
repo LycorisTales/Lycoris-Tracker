@@ -6009,6 +6009,7 @@
         },
         {
           "text": "Pick up {items 932} in the rubble at {map 122}",
+          "go": 122,
           "done": [{"any": [{"record_compare": [123, "field_81", ">=", 4]}, {"recruited": [123]}]}]
         },
         {

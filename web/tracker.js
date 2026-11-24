@@ -259,6 +259,11 @@ function available(r) {
   const at = r.site_map ?? view.state.person_maps[r.character];
   const goes = r.site_map ? [] : view.data.routine_maps?.[r.character]?.[view.state.routines[r.character]] ?? [];
   if (!view.storyOnly && (at ? !reachable(at) && !goes.some(reachable) : storyEvent() !== 0)) return false;
+  // A step still to do somewhere Jack cannot get to yet (an area the story
+  // has not opened): not listed until it opens.
+  if (!view.storyOnly && shownSteps(r).some((step) => !allHold(step.done, r.character) && !stepReachable(step))) {
+    return false;
+  }
   // A guild leader needs every other member first: each one still to recruit
   // must be possible at this point of the story (their story gates and
   // routines; their level and where they stand right now aside).
@@ -277,6 +282,13 @@ function available(r) {
   const step = currentStep(r);
   const story = (step?.wait ?? []).filter((check) => STORY_KINDS.has(Object.keys(check)[0]));
   return allHold(story, r.character);
+}
+
+// Whether one of the places a step names (where someone stands, where Jack
+// goes) can be reached; a step naming none can.
+function stepReachable(step) {
+  const places = [...(step.at ?? []).map(([map]) => map), ...(step.go != null ? [step.go] : [])];
+  return !places.length || places.some(reachable);
 }
 
 // Whether someone a step needs can be recruited at this point of the story
@@ -402,12 +414,20 @@ const plate = (map) => el("img", { class: "map-name", src: artUrl(`map/${map}.pn
 const clock = (seconds) =>
   `${String(Math.floor(seconds / 3600) % 24).padStart(2, "0")}:${String(Math.floor(seconds / 60) % 60).padStart(2, "0")}`;
 
+// A step's windows on maps Jack can get to (a house he cannot enter is left
+// out); all of them while none is open yet.
+function openWindows(step) {
+  const open = step.at.filter(([map]) => reachable(map));
+  return open.length ? open : step.at;
+}
+
 // Where and when a step happens: " at [map], 17:10–19:00", one per window;
 // a whole-day window has no times.
 function placeAndTime(step) {
   const parts = [];
-  step.at.forEach(([map, from, to], index) => {
-    const same = index > 0 && step.at[index - 1][0] === map;
+  const windows = openWindows(step);
+  windows.forEach(([map, from, to], index) => {
+    const same = index > 0 && windows[index - 1][0] === map;
     if (same) parts.push(" / ");
     else {
       if (index) parts.push(" / ");
