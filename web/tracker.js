@@ -464,13 +464,13 @@ function scheduleList(c) {
   const now = daySeconds();
   const held = storyEvent() !== 0 || view.state.party.includes(c);
   const row = ([from, to, map]) => [`${clock(from)}–${clock(to)} `, plate(map)];
-  // Closed, it shows the stop they are at (or the next one); open, the day
-  // from there on, then the stops already over.
+  // The stop they are at (or the next one) heads it; opened, the rest of the
+  // day follows, then the stops already over.
   const current = stops.find(([, to]) => to > now) ?? stops.at(-1);
   const at = stops.indexOf(current);
   const list = el("details", { class: held ? "schedule held" : "schedule" },
     el("summary", {}, ...row(current)),
-    el("ul", {}, ...[...stops.slice(at), ...stops.slice(0, at)].map((stop) =>
+    el("ul", {}, ...[...stops.slice(at + 1), ...stops.slice(0, at)].map((stop) =>
       el("li", { class: stop[1] <= now ? "past" : stop[0] <= now ? "now" : "" }, ...row(stop)))));
   list.open = view.scheduleOpen;
   list.addEventListener("toggle", () => { view.scheduleOpen = list.open; });
