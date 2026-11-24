@@ -340,7 +340,8 @@ details.missed-list summary { cursor: pointer; font-size: 24px; }
 
 /* Battle: the two big cards, then every fighter in small rows. */
 #map canvas[hidden], .lead-card[hidden], #where[hidden] { display: none; }
-.battle .big-cards { display: flex; flex-wrap: wrap; gap: 16px; margin: 8px 0 18px; }
+/* The controlled character's card at the left, the enemy's at the right. */
+.battle .big-cards { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; margin: 8px 0 18px; }
 .battle .big-card { position: relative; flex: 1 1 300px; max-width: 420px; }
 .battle .big-card .card { width: 100%; height: auto; display: block; }
 .battle .big-card.empty { visibility: hidden; }
