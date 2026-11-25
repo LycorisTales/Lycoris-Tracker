@@ -37,6 +37,7 @@
     {"script": 209, "object": "EVA_OR_mmin05", "items": [859], "flag": [2426, 2]}
   ],
   "29": [{"script": 204, "object": "EVA_OR_mmin03", "items": [836], "flag": [2412, 2]}],
+  "30": [{"script": 102, "items": [967], "quest": true}],
   "31": [{"script": 215, "object": "EVA_OR_normal03", "items": [857], "flag": [2428, 2]}],
   "32": [{"script": 206, "object": "EVA_treasure01", "items": [850], "flag": [2074, 2]}],
   "35": [{"script": 202, "object": "EVA_OR_min01", "items": [823], "flag": [2420, 2]}],
@@ -429,6 +430,7 @@
   "578": [{"script": 202, "object": "EVA_OR_min01", "items": [835], "flag": [2980, 2]}],
   "591": [{"script": 203, "object": "EVA_OR_mmin02", "items": [839], "flag": [2294, 2]}],
   "596": [{"script": 203, "object": "EVA_OR_mmin06", "items": [860], "flag": [2308, 2]}],
+  "597": [{"script": 207, "items": [898], "quest": true, "object": "EVA_OR_max03"}],
   "598": [{"script": 202, "object": "EVA_OR_normal01", "items": [832], "flag": [2306, 2]}],
   "599": [{"script": 202, "object": "EVA_OR_max01", "items": [838], "flag": [2312, 2]}],
   "600": [{"script": 205, "object": "EVA_OR_mmin03", "items": [835], "flag": [2298, 2]}],

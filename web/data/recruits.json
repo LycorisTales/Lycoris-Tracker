@@ -5315,6 +5315,17 @@
     },
     "304": {"1": [[0, 79]], "2": [[0, 8]], "3": [[0, 314]]}
   },
+  "item_objects": {
+    "892": [2070],
+    "894": [2223],
+    "899": [1028, 1029],
+    "914": [2223],
+    "915": [2236],
+    "926": [1056],
+    "929": [2234],
+    "932": [2223],
+    "933": [1012]
+  },
   "statues": {
     "points": [
       [1, 294],
@@ -5668,6 +5679,7 @@
         },
         {
           "text": "Beat Achilles in a kick duel",
+          "person": 58,
           "done": [{"any": [{"flag": 4655}, {"flag_value_compare": [7524, 2, "!=", 0]}]}],
           "when": [{"flag_value": [7532, 2, 2]}, {"flag_clear": 4655}, {"flag_value": [7524, 2, 0]}]
         },
@@ -6132,6 +6144,7 @@
       "steps": [
         {
           "text": "Take on Giske's collection job at Carl's Pub, then ask Jarvis for his tab and answer 'Okay'",
+          "person": 110,
           "done": [
             {
               "any": [
@@ -6144,6 +6157,7 @@
         },
         {
           "text": "Pay Jarvis's 5,000 Dagol tab to Giske (don't talk to Jarvis before paying, or he leaves)",
+          "person": 110,
           "done": [{"any": [{"record_value": [20, "field_81", 4]}, {"recruited": [20]}]}]
         },
         {"talk": 20, "done": [{"recruited": [20]}]}
@@ -9143,6 +9157,7 @@
       "steps": [
         {
           "text": "Take on Giske's collection job and collect from Jasmine",
+          "person": 115,
           "done": [{"record_value": [115, "field_81", 1]}]
         },
         {
