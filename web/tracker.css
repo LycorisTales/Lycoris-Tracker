@@ -376,7 +376,9 @@ details.missed-list summary { cursor: pointer; font-size: 24px; }
 /* Navigation: the Navigate / Stop buttons, and the target on the top bar. */
 .nav-button { font: inherit; font-size: 16px; padding: 1px 10px; margin-left: 8px; border: 2px solid var(--plate-edge); background: transparent; cursor: pointer; vertical-align: middle; }
 .nav-line .nav-button { margin-left: 0; }
-#nav { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+#nav { margin: 4px 0; }
+#nav .nav-heading { font-size: 16px; color: var(--ink-soft); }
+#nav .nav-row { display: flex; align-items: center; gap: 6px; }
 #nav[hidden] { display: none; }
 #nav .nav-card { height: 48px; width: auto; }
 #nav .map-name { display: inline-block; }

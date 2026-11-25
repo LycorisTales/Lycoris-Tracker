@@ -481,8 +481,9 @@ function stepTarget(step, c) {
   return maps.length ? { maps, items } : null;
 }
 
-// The target on the top bar while navigating: their portrait (none for
-// someone without one) and the map it leads to, then a Stop button.
+// The target on the top bar while navigating, under a heading: their
+// portrait (none for someone without one) and the map it leads to, then a
+// Stop button.
 function drawNav() {
   const node = document.getElementById("nav");
   const nav = view.state ? view.nav : null;
@@ -495,8 +496,9 @@ function drawNav() {
   const card = nav.person != null
     ? el("img", { class: "nav-card", src: portraitUrl(nav.person), alt: "", onerror: (event) => event.target.remove() })
     : null;
-  node.replaceChildren(...[card, map ? plate(map) : null].filter(Boolean),
-    el("button", { class: "nav-button", type: "button", onclick: stopNav }, "Stop"));
+  node.replaceChildren(el("div", { class: "nav-heading" }, "Navigating"),
+    el("div", { class: "nav-row" }, ...[card, map ? plate(map) : null].filter(Boolean),
+      el("button", { class: "nav-button", type: "button", onclick: stopNav }, "Stop")));
   glyphs(node);
 }
 
@@ -1824,10 +1826,10 @@ function drawGoal(g, px, py, size, frame) {
 }
 
 function drawMap() {
-  drawBattle();
-  const canvas = document.getElementById("map-canvas");
   // Set again below while goal rings are drawn; else their redraws stop.
   goalRing.shown = -1;
+  drawBattle();
+  const canvas = document.getElementById("map-canvas");
   if (!canvas || view.tab !== "map" || fighters().length) return;
   const map = view.state?.map;
   const floor = map != null ? floorOf(map) : null;
