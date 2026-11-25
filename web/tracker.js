@@ -1787,8 +1787,9 @@ function drawBattle() {
 }
 
 // The camp map's goal ring (archive 5 member 746 under its looping animation
-// 750), every frame of the loop; the loop's length comes from the feed's
-// index. Asked for again with each game reached.
+// 750), every frame of the loop cut to one area around the ring, so it grows
+// and shrinks as in the game; the loop's length comes from the feed's index.
+// Asked for again with each game reached.
 const GOAL_FRAME_MS = 1000 / 60;
 const goalRing = { frames: [], timer: null, shown: -1 };
 
@@ -1801,7 +1802,7 @@ function loadGoalRing() {
       for (let frame = 0; frame < length; frame += 1) {
         const image = new Image();
         image.onload = () => drawMap();
-        image.src = artUrl(`paf/5/746/at-750-${frame}.png`);
+        image.src = artUrl(`paf/5/746/at-750-${frame}/area--16,-16,16,16.png`);
         goalRing.frames.push(image);
       }
     })
