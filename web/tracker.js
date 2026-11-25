@@ -821,7 +821,7 @@ function drawTop() {
 // The time of day, HH:MM; whether it changed.
 function drawClock() {
   const node = document.getElementById("clock");
-  node.hidden = !view.state;
+  node.hidden = !view.state || view.inBattle;
   const text = view.state ? clock(daySeconds()) : "";
   if (node.dataset.text === text) return false;
   setText(node, text);
@@ -1535,9 +1535,10 @@ function drawBattle() {
     setText(tab, on ? "Battle" : "Map");
     glyphs(tab);
   }
-  // The map's name says nothing in battle; the lead's portrait gives way to
-  // the battle view only on its own tab.
+  // The map's name and the time say nothing in battle; the lead's portrait
+  // gives way to the battle view only on its own tab.
   document.getElementById("where").hidden = on;
+  document.getElementById("clock").hidden = on || !view.state;
   document.getElementById("lead-card").hidden = on && view.tab === "map";
   const panel = document.getElementById("battle");
   panel.hidden = !on;
