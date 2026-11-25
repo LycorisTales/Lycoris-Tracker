@@ -1723,11 +1723,11 @@ function drawBattle() {
     glyphs(tab);
   }
   // The map's name and the time say nothing in battle; the lead's portrait
-  // gives way to the battle view only on its own tab.
+  // says nothing on the Map tab.
   document.getElementById("where").hidden = on;
   document.getElementById("clock").hidden = on || !view.state;
   document.getElementById("nav").hidden = on || !view.state || !view.nav;
-  document.getElementById("lead-card").hidden = on && view.tab === "map";
+  document.getElementById("lead-card").hidden = view.tab === "map";
   const panel = document.getElementById("battle");
   panel.hidden = !on;
   document.getElementById("map-canvas").hidden = on;
@@ -2029,8 +2029,12 @@ function drawMap() {
   }
   view.mapBounds = { map, left, right, top, bottom };
   const pad = 24;
+  // As tall as the window leaves below the top bar (the page's bottom margin
+  // kept), so the Map tab does not scroll; never under 40% of the window.
+  const room = Math.max(window.innerHeight * 0.4,
+    window.innerHeight - (canvas.getBoundingClientRect().top + window.scrollY) - 48);
   const scale = Math.min((width - 2 * pad) / Math.max(right - left, 1),
-    (window.innerHeight * 0.75 - 2 * pad) / Math.max(top - bottom, 1));
+    (room - 2 * pad) / Math.max(top - bottom, 1));
   const height = (top - bottom) * scale + 2 * pad;
   motion.span = Math.max(right - left, top - bottom);
   const ratio = window.devicePixelRatio || 1;

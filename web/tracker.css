@@ -60,7 +60,7 @@ button { font: inherit; color: inherit; }
   grid-template-columns: 170px minmax(0, 1fr);
   grid-template-areas: "tabs top" "tabs main";
   gap: 8px 28px;
-  padding: 20px 24px 48px 0;
+  padding: 36px 24px 48px 0;
 }
 
 .tabs {
