@@ -1706,7 +1706,9 @@ function drawMap() {
     g.fillStyle = "rgba(196, 150, 40, 0.95)";
     if (!taken) g.fill();
     g.stroke();
-    view.mapMarks.push({ px, py, r: d + 4, title: item.items.map(itemName).join(", ") });
+    const gives = item.items.map(itemName);
+    if (item.money) gives.push(`${item.money.toLocaleString("en-US")} ${item.money === 1 ? "Dagol" : "Dagols"}`);
+    view.mapMarks.push({ px, py, r: d + 4, title: gives.join(", ") });
   }
   const now = performance.now();
   let moving = false;
