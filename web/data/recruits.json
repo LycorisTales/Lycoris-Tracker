@@ -12144,10 +12144,101 @@
             ]
           },
           {"routine": [247, 1]}
+        ],
+        [{"flag": 4545}],
+        [{"flag_clear": 4545}, {"flag": 4547}],
+        [{"flag": 4546}],
+        [
+          {"flag_clear": 220},
+          {"flag_clear": 764},
+          {"flag_clear": 4515},
+          {"flag_clear": 4518},
+          {"flag_clear": 4503},
+          {"flag": 4544}
+        ],
+        [{"flag": 4457}, {"flag_clear": 4503}],
+        [
+          {"flag_clear": 220},
+          {"flag_clear": 764},
+          {"flag_clear": 4515},
+          {"flag_clear": 4518},
+          {"flag": 4548},
+          {"any": [{"all": [{"flag_clear": 4503}, {"flag_clear": 4544}]}, {"flag": 4503}]}
         ]
       ],
-      "talk": [[{"present": 247}, {"record_compare": [247, "field_83", "!=", 0]}]],
-      "steps": [{"duel": 247, "at": [[118, 0, 86400]], "done": [{"recruited": [247]}]}],
+      "talk": [
+        [{"present": 247}, {"record_compare": [247, "field_83", "!=", 0]}],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "steps": [
+        {
+          "text": "Talk to Gawain{at}",
+          "talk": 10,
+          "done": [
+            {
+              "any": [
+                {"flag": 4544},
+                {"flag": 4545},
+                {"flag": 4546},
+                {"flag": 4547},
+                {"flag": 4548},
+                {"flag": 4549},
+                {"recruited": [232]}
+              ]
+            }
+          ],
+          "at": [[321, 0, 86400]]
+        },
+        {
+          "text": "Go back into {map 321} and answer \"...All right\"",
+          "go": 321,
+          "done": [
+            {
+              "any": [
+                {"flag": 4545},
+                {"flag": 4546},
+                {"flag": 4547},
+                {"flag": 4548},
+                {"flag": 4549},
+                {"recruited": [232]}
+              ]
+            }
+          ]
+        },
+        {
+          "text": "Talk to JJ{at}",
+          "talk": 232,
+          "done": [
+            {
+              "any": [
+                {"flag": 4546},
+                {"flag": 4547},
+                {"flag": 4548},
+                {"flag": 4549},
+                {"recruited": [232]}
+              ]
+            }
+          ],
+          "at": [[250, 0, 86400]]
+        },
+        {
+          "text": "Go to {map 119} and beat Galvados",
+          "go": 119,
+          "done": [{"any": [{"flag": 4547}, {"flag": 4548}, {"flag": 4549}, {"recruited": [232]}]}]
+        },
+        {
+          "text": "Talk to JJ{at} again",
+          "talk": 232,
+          "done": [{"flag": 4549}],
+          "at": [[250, 0, 86400]]
+        },
+        {"duel": 247, "at": [[118, 0, 86400]], "done": [{"recruited": [247]}]}
+      ],
       "closes": [
         {"all": [{"flag": 4779}, {"flag_clear": 4549}]},
         {
