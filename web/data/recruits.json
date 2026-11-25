@@ -9908,10 +9908,20 @@
             ]
           },
           {"routine": [168, 5]}
-        ]
+        ],
+        [{"flag": 670}, {"flag_clear": 1046}]
       ],
-      "talk": [[]],
-      "steps": [{"talk": 168, "at": [[314, 0, 86400]], "done": [{"recruited": [168]}]}],
+      "talk": [[], []],
+      "steps": [
+        {
+          "text": "Talk to Coco{at} and say you're ready to go to Goblin Haven",
+          "talk": 197,
+          "when": [{"flag": 670}, {"flag_clear": 1046}],
+          "done": [{"any": [{"flag": 1046}, {"flag": 4442}]}],
+          "at": [[317, 0, 86400]]
+        },
+        {"talk": 168, "at": [[314, 0, 86400]], "done": [{"recruited": [168]}]}
+      ],
       "closes": [],
       "missable": false
     },
@@ -9962,10 +9972,20 @@
           {"flag": 1053},
           {"flag": 1013},
           {"routine": [173, 6]}
-        ]
+        ],
+        [{"flag": 670}, {"flag_clear": 1046}]
       ],
-      "talk": [[], [], []],
-      "steps": [{"talk": 173, "done": [{"recruited": [173]}]}],
+      "talk": [[], [], [], []],
+      "steps": [
+        {
+          "text": "Talk to Coco{at} and say you're ready to go to Goblin Haven",
+          "talk": 197,
+          "when": [{"flag": 670}, {"flag_clear": 1046}],
+          "done": [{"any": [{"flag": 1046}, {"flag": 4442}]}],
+          "at": [[317, 0, 86400]]
+        },
+        {"talk": 173, "done": [{"recruited": [173]}]}
+      ],
       "closes": [],
       "missable": false
     },
@@ -10288,10 +10308,18 @@
             ]
           },
           {"routine": [186, 5]}
-        ]
+        ],
+        [{"flag": 670}, {"flag_clear": 1046}]
       ],
-      "talk": [[{"record_compare": [186, "field_81", "==", 1]}]],
+      "talk": [[{"record_compare": [186, "field_81", "==", 1]}], []],
       "steps": [
+        {
+          "text": "Talk to Coco{at} and say you're ready to go to Goblin Haven",
+          "talk": 197,
+          "when": [{"flag": 670}, {"flag_clear": 1046}],
+          "done": [{"flag": 1046}],
+          "at": [[317, 0, 86400]]
+        },
         {
           "text": "Spend 10,000 Dagols at Keane's shop{at}",
           "talk": 186,
@@ -10306,9 +10334,20 @@
     {
       "character": 188,
       "side": "nonhuman",
-      "gates": [[{"flag": 1013}, {"routine": [188, 1]}], [{"flag": 1013}, {"routine": [188, 5]}]],
+      "gates": [
+        [{"flag": 1013}, {"routine": [188, 1]}],
+        [{"flag": 1013}, {"routine": [188, 5]}],
+        [{"flag": 670}, {"flag_clear": 1046}]
+      ],
       "closes": [{"missed": [189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201]}],
       "steps": [
+        {
+          "text": "Talk to Coco{at} and say you're ready to go to Goblin Haven",
+          "talk": 197,
+          "when": [{"flag": 670}, {"flag_clear": 1046}],
+          "done": [{"any": [{"flag": 1046}, {"flag_clear": 4513}]}],
+          "at": [[317, 0, 86400]]
+        },
         {"text": "Recruit every other Dark Elf", "done": [{"guild_complete": 11}]},
         {"talk": 188, "done": [{"recruited": [188]}]}
       ],
@@ -10529,10 +10568,20 @@
             ]
           },
           {"routine": [193, 5]}
-        ]
+        ],
+        [{"flag": 670}, {"flag_clear": 1046}]
       ],
-      "talk": [[], []],
-      "steps": [{"talk": 193, "done": [{"recruited": [193]}]}],
+      "talk": [[], [], []],
+      "steps": [
+        {
+          "text": "Talk to Coco{at} and say you're ready to go to Goblin Haven",
+          "talk": 197,
+          "when": [{"flag": 670}, {"flag_clear": 1046}],
+          "done": [{"any": [{"flag": 1046}, {"flag": 4631}]}],
+          "at": [[317, 0, 86400]]
+        },
+        {"talk": 193, "done": [{"recruited": [193]}]}
+      ],
       "closes": [],
       "missable": false
     },
@@ -10570,10 +10619,18 @@
             ]
           },
           {"routine": [195, 5]}
-        ]
+        ],
+        [{"flag": 670}, {"flag_clear": 1046}]
       ],
-      "talk": [[{"record_compare": [195, "field_81", "==", 1]}]],
+      "talk": [[{"record_compare": [195, "field_81", "==", 1]}], []],
       "steps": [
+        {
+          "text": "Talk to Coco{at} and say you're ready to go to Goblin Haven",
+          "talk": 197,
+          "when": [{"flag": 670}, {"flag_clear": 1046}],
+          "done": [{"flag": 1046}],
+          "at": [[317, 0, 86400]]
+        },
         {
           "text": "Spend 10,000 Dagols at Marsha's shop{at}",
           "talk": 195,
