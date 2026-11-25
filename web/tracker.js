@@ -1786,6 +1786,152 @@ function drawBattle() {
   glyphs(panel);
 }
 
+// The walkable floor as triangles: their corners, middles and neighbours
+// across shared edges (with the edge's middle), kept with the floor.
+function floorMesh(floor) {
+  if (floor.mesh) return floor.mesh;
+  const triangles = [];
+  for (const group of floor.groups) {
+    if (group.kind !== 0 || group.off) continue;
+    const [ox, oz] = group.origin;
+    const t = group.triangles;
+    for (let i = 0; i + 6 < t.length; i += 7) {
+      triangles.push([[t[i] + ox, t[i + 1] + oz], [t[i + 2] + ox, t[i + 3] + oz], [t[i + 4] + ox, t[i + 5] + oz]]);
+    }
+  }
+  const key = ([x, z]) => `${Math.round(x)},${Math.round(z)}`;
+  const byEdge = new Map();
+  const links = triangles.map(() => []);
+  const index = new Map();
+  triangles.forEach((corners, n) => {
+    index.set(corners.map(key).join(";"), n);
+    for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
+      const name = [key(corners[a]), key(corners[b])].sort().join("|");
+      const middle = [(corners[a][0] + corners[b][0]) / 2, (corners[a][1] + corners[b][1]) / 2];
+      const others = byEdge.get(name) ?? [];
+      for (const other of others) {
+        links[n].push([other, middle]);
+        links[other].push([n, middle]);
+      }
+      byEdge.set(name, [...others, n]);
+    }
+  });
+  // Floor groups meet without sharing corners: outer edges that lie along
+  // each other join their triangles too, through the middle of the overlap.
+  const outer = [];
+  triangles.forEach((corners, n) => {
+    for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
+      if (byEdge.get([key(corners[a]), key(corners[b])].sort().join("|")).length === 1) {
+        outer.push([n, corners[a], corners[b]]);
+      }
+    }
+  });
+  const near = 12;
+  for (let i = 0; i < outer.length; i++) {
+    const [n, a, b] = outer[i];
+    for (let j = i + 1; j < outer.length; j++) {
+      const [m, c, d] = outer[j];
+      if (m === n) continue;
+      const close = [
+        ...[a, b].filter((point) => segmentDistance(point, c, d) <= near),
+        ...[c, d].filter((point) => segmentDistance(point, a, b) <= near),
+      ];
+      // A real stretch of shared edge, not two corners touching.
+      const span = Math.max(0, ...close.flatMap((p) => close.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1]))));
+      if (span < 2 * near) continue;
+      const middle = [close.reduce((sum, [x]) => sum + x, 0) / close.length,
+        close.reduce((sum, [, z]) => sum + z, 0) / close.length];
+      links[n].push([m, middle]);
+      links[m].push([n, middle]);
+    }
+  }
+  const middles = triangles.map(([a, b, c]) => [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3]);
+  floor.mesh = { triangles, links, middles, index, key };
+  return floor.mesh;
+}
+
+// The floor triangle under a point, else the one whose middle is nearest.
+function triangleAt(mesh, point) {
+  let best = -1;
+  let distance = Infinity;
+  for (let n = 0; n < mesh.triangles.length; n++) {
+    if (insideTriangle(point, mesh.triangles[n])) return n;
+    const d = Math.hypot(point[0] - mesh.middles[n][0], point[1] - mesh.middles[n][1]);
+    if (d < distance) {
+      distance = d;
+      best = n;
+    }
+  }
+  return best;
+}
+
+// How far Jack walks over the floor to each triangle: Dijkstra from the
+// triangle he stands on, through the middles of the edges crossed. Kept
+// until his triangle or the map changes.
+const walk = { key: null, cost: null, entry: null };
+
+function walkCosts(floor, map, from) {
+  const mesh = floorMesh(floor);
+  const start = triangleAt(mesh, from);
+  if (start < 0) return null;
+  const key = `${map}|${start}`;
+  if (walk.key !== key) {
+    const count = mesh.triangles.length;
+    const cost = new Float64Array(count).fill(Infinity);
+    const entry = new Array(count);
+    cost[start] = 0;
+    entry[start] = mesh.middles[start];
+    // A binary heap of [cost, triangle].
+    const heap = [[0, start]];
+    const push = (item) => {
+      heap.push(item);
+      for (let i = heap.length - 1; i > 0;) {
+        const parent = (i - 1) >> 1;
+        if (heap[parent][0] <= heap[i][0]) break;
+        [heap[parent], heap[i]] = [heap[i], heap[parent]];
+        i = parent;
+      }
+    };
+    const pop = () => {
+      const top = heap[0];
+      const last = heap.pop();
+      if (heap.length) {
+        heap[0] = last;
+        for (let i = 0; ;) {
+          const [l, r] = [2 * i + 1, 2 * i + 2];
+          let least = i;
+          if (l < heap.length && heap[l][0] < heap[least][0]) least = l;
+          if (r < heap.length && heap[r][0] < heap[least][0]) least = r;
+          if (least === i) break;
+          [heap[least], heap[i]] = [heap[i], heap[least]];
+          i = least;
+        }
+      }
+      return top;
+    };
+    while (heap.length) {
+      const [spent, n] = pop();
+      if (spent > cost[n]) continue;
+      for (const [next, middle] of mesh.links[n]) {
+        const step = spent + Math.hypot(middle[0] - entry[n][0], middle[1] - entry[n][1]);
+        if (step < cost[next]) {
+          cost[next] = step;
+          entry[next] = middle;
+          push([step, next]);
+        }
+      }
+    }
+    walk.key = key;
+    walk.cost = cost;
+    walk.entry = entry;
+  }
+  return (point) => {
+    const n = triangleAt(mesh, point);
+    if (n < 0 || walk.cost[n] === Infinity) return Infinity;
+    return walk.cost[n] + Math.hypot(point[0] - walk.entry[n][0], point[1] - walk.entry[n][1]);
+  };
+}
+
 // The camp map's goal ring (archive 5 member 746 under its looping animation
 // 750), every frame of the loop cut to one area around the ring, so it grows
 // and shrinks as in the game; the loop's length comes from the feed's index.
@@ -1945,51 +2091,70 @@ function drawMap() {
   }
   const now = performance.now();
   let moving = false;
-  // Exits Jack can take: their trigger floor shaded, and the destination's
-  // name plate beside it.
   const route = navNext();
-  // Where navigation leads on this map: the route's exits, its statue, or
-  // what it reached; each gets the goal ring.
-  const goals = [];
-  {
-    for (const { destination, triangles } of reachedSpots(usableExits(map, floor), floor)) {
-      let [cx, cz] = [0, 0];
-      for (const triangle of triangles) {
-        cx += (triangle[0][0] + triangle[1][0] + triangle[2][0]) / 3 / triangles.length;
-        cz += (triangle[0][1] + triangle[1][1] + triangle[2][1]) / 3 / triangles.length;
-      }
-      const middle = [cx, cz];
-      // The exit a navigation route takes stands out; the others fade.
-      const onRoute = route?.exit(destination);
-      g.globalAlpha = route && !onRoute ? 0.45 : 1;
-      g.fillStyle = onRoute ? "rgba(215, 125, 25, 0.8)" : "rgba(60, 120, 70, 0.4)";
-      g.strokeStyle = onRoute ? "rgba(140, 70, 10, 0.95)" : "rgba(40, 90, 50, 0.6)";
-      g.lineWidth = onRoute ? 2 : 1;
-      if (onRoute) goals.push(middle);
-      for (const triangle of triangles) {
-        g.beginPath();
-        triangle.forEach(([x, z], k) => (k ? g.lineTo(...at(x, z)) : g.moveTo(...at(x, z))));
-        g.closePath();
-        g.fill();
-        g.stroke();
-      }
-      const plate = plateOf(destination);
-      if (!plate) continue;
-      const [px, py] = at(...middle);
-      const h = 26 * unit;
-      const w = plate.naturalWidth * (h / plate.naturalHeight);
-      // Kept inside the canvas.
-      const x = Math.max(2, Math.min(width - w - 2, px - w / 2));
-      const y = Math.max(2, Math.min(height - h - 2, py - h - 6));
-      g.drawImage(plate, x, y, w, h);
+  const spots = reachedSpots(usableExits(map, floor), floor).map((spot) => {
+    let [cx, cz] = [0, 0];
+    for (const triangle of spot.triangles) {
+      cx += (triangle[0][0] + triangle[1][0] + triangle[2][0]) / 3 / spot.triangles.length;
+      cz += (triangle[0][1] + triangle[1][1] + triangle[2][1]) / 3 / spot.triangles.length;
     }
-    g.globalAlpha = 1;
-  }
-  // A statue warp on the route: the statue, with the name of where it leads.
+    return { ...spot, middle: [cx, cz] };
+  });
+  // Where navigation can lead on this map: the exits on a shortest route,
+  // the statue when a warp is on one, or what navigation reached. Only one is
+  // shown: the one Jack walks to soonest.
   const statue = route?.warps.length ? keyedActors().find(({ c }) => c === STATUE) : null;
-  if (statue) {
-    goals.push([statue.x, statue.z]);
-    const [px, py] = at(statue.x, statue.z);
+  const goals = spots.filter((spot) => route?.exit(spot.destination)).map((spot) => ({ point: spot.middle, spot }));
+  if (statue) goals.push({ point: [statue.x, statue.z], statue: true });
+  const ringed = new Set(view.ring?.actors ?? []);
+  for (const { key, c, x: rawX, z: rawZ } of keyedActors()) {
+    if (!ringed.has(c)) continue;
+    const m = motion.actors.get(key);
+    goals.push({ point: m ? glide(m, now) : [rawX, rawZ] });
+  }
+  for (const item of view.ring?.items ?? []) {
+    const spot = itemSpot(floor, item);
+    if (spot && !(item.flag && flagValue(item.flag[0], item.flag[1]) === 3)) goals.push({ point: spot });
+  }
+  const jack = keyedActors().find(({ c }) => c === view.state.current_character);
+  let chosen = goals[0];
+  if (jack && goals.length > 1) {
+    const m = motion.actors.get(jack.key);
+    const from = m ? glide(m, now) : [jack.x, jack.z];
+    const walkTo = walkCosts(floor, map, from)
+      ?? ((point) => Math.hypot(point[0] - from[0], point[1] - from[1]));
+    chosen = goals.reduce((best, next) => (walkTo(next.point) < walkTo(best.point) ? next : best));
+  }
+  // Exits Jack can take: their trigger floor shaded, and the destination's
+  // name plate beside it. The exit navigation leads to stands out; while
+  // navigating, the others fade.
+  for (const spot of spots) {
+    const onRoute = chosen?.spot === spot;
+    g.globalAlpha = route && !onRoute ? 0.45 : 1;
+    g.fillStyle = onRoute ? "rgba(215, 125, 25, 0.8)" : "rgba(60, 120, 70, 0.4)";
+    g.strokeStyle = onRoute ? "rgba(140, 70, 10, 0.95)" : "rgba(40, 90, 50, 0.6)";
+    g.lineWidth = onRoute ? 2 : 1;
+    for (const triangle of spot.triangles) {
+      g.beginPath();
+      triangle.forEach(([x, z], k) => (k ? g.lineTo(...at(x, z)) : g.moveTo(...at(x, z))));
+      g.closePath();
+      g.fill();
+      g.stroke();
+    }
+    const plate = plateOf(spot.destination);
+    if (!plate) continue;
+    const [px, py] = at(...spot.middle);
+    const h = 26 * unit;
+    const w = plate.naturalWidth * (h / plate.naturalHeight);
+    // Kept inside the canvas.
+    const x = Math.max(2, Math.min(width - w - 2, px - w / 2));
+    const y = Math.max(2, Math.min(height - h - 2, py - h - 6));
+    g.drawImage(plate, x, y, w, h);
+  }
+  g.globalAlpha = 1;
+  // The statue warp navigation leads to, with the name of where it goes.
+  if (chosen?.statue) {
+    const [px, py] = at(...chosen.point);
     const plate = plateOf(route.warps[0]);
     if (plate) {
       const h = 26 * unit;
@@ -1999,21 +2164,11 @@ function drawMap() {
       g.drawImage(plate, x, y, w, h);
     }
   }
-  // What a navigation reached: the person, or what gives the step's item.
-  const ringed = new Set(view.ring?.actors ?? []);
-  for (const { key, c, x: rawX, z: rawZ } of keyedActors()) {
-    if (!ringed.has(c)) continue;
-    const m = motion.actors.get(key);
-    goals.push(m ? glide(m, now) : [rawX, rawZ]);
-  }
-  for (const item of view.ring?.items ?? []) {
-    const spot = itemSpot(floor, item);
-    if (spot && !(item.flag && flagValue(item.flag[0], item.flag[1]) === 3)) goals.push(spot);
-  }
-  // The goal rings, under the characters.
+  // The goal ring, under the characters.
+  const goal = chosen?.point;
   const frame = goalFrame();
-  goalRing.shown = goals.length ? frame : -1;
-  for (const goal of goals) drawGoal(g, ...at(...goal), 64 * unit, frame);
+  goalRing.shown = goal ? frame : -1;
+  if (goal) drawGoal(g, ...at(...goal), 64 * unit, frame);
   // Field enemies: red dots, under the characters.
   for (const actor of keyedActors()) {
     if (!isEnemy(actor)) continue;
@@ -2067,7 +2222,7 @@ function drawMap() {
   if (moving) redrawMap();
   // The goal rings turn: each display frame, the map is drawn again once the
   // ring's frame has moved on.
-  if (goals.length && !goalRing.timer) {
+  if (goal && !goalRing.timer) {
     const next = () => {
       if (goalRing.shown < 0) {
         goalRing.timer = null;
