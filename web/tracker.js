@@ -1785,9 +1785,10 @@ function drawBattle() {
 }
 
 // The camp map's goal ring (archive 5 member 746 under its looping animation
-// 750), every other frame of the loop; the loop's length comes from the
-// feed's index. Asked for again with each game reached.
-const goalRing = { frames: [], timer: null };
+// 750), every frame of the loop; the loop's length comes from the feed's
+// index. Asked for again with each game reached.
+const GOAL_FRAME_MS = 1000 / 60;
+const goalRing = { frames: [], timer: null, shown: -1 };
 
 function loadGoalRing() {
   goalRing.frames = [];
@@ -1795,7 +1796,7 @@ function loadGoalRing() {
     .then((response) => (response.ok ? response.json() : null))
     .then((index) => {
       const length = index?.paf?.["5"]?.["750"] ?? 0;
-      for (let frame = 0; frame < length; frame += 2) {
+      for (let frame = 0; frame < length; frame += 1) {
         const image = new Image();
         image.onload = () => drawMap();
         image.src = artUrl(`paf/5/746/at-750-${frame}.png`);
@@ -1805,17 +1806,28 @@ function loadGoalRing() {
     .catch(() => {});
 }
 
-// The goal ring at a point of the map, turning at the game's pace.
-function drawGoal(g, px, py, size) {
-  const ready = goalRing.frames.filter((image) => image.complete && image.naturalWidth);
-  if (!ready.length) return;
-  const image = ready[Math.floor(performance.now() / (2000 / 60)) % ready.length];
-  g.drawImage(image, px - size / 2, py - size / 2, size, size);
+// The loop frame showing now: the game moves it one frame each 60 Hz tick.
+const goalFrame = () => (goalRing.frames.length
+  ? Math.floor(performance.now() / GOAL_FRAME_MS) % goalRing.frames.length
+  : -1);
+
+// The goal ring at a point of the map; a frame still loading shows the
+// nearest one before it.
+function drawGoal(g, px, py, size, frame) {
+  for (let back = 0; back < goalRing.frames.length; back++) {
+    const image = goalRing.frames[(frame - back + goalRing.frames.length) % goalRing.frames.length];
+    if (image.complete && image.naturalWidth) {
+      g.drawImage(image, px - size / 2, py - size / 2, size, size);
+      return;
+    }
+  }
 }
 
 function drawMap() {
   drawBattle();
   const canvas = document.getElementById("map-canvas");
+  // Set again below while goal rings are drawn; else their redraws stop.
+  goalRing.shown = -1;
   if (!canvas || view.tab !== "map" || fighters().length) return;
   const map = view.state?.map;
   const floor = map != null ? floorOf(map) : null;
@@ -1996,7 +2008,9 @@ function drawMap() {
     if (spot && !(item.flag && flagValue(item.flag[0], item.flag[1]) === 3)) goals.push(spot);
   }
   // The goal rings, under the characters.
-  for (const goal of goals) drawGoal(g, ...at(...goal), 64 * unit);
+  const frame = goalFrame();
+  goalRing.shown = goals.length ? frame : -1;
+  for (const goal of goals) drawGoal(g, ...at(...goal), 64 * unit, frame);
   // Field enemies: red dots, under the characters.
   for (const actor of keyedActors()) {
     if (!isEnemy(actor)) continue;
@@ -2048,12 +2062,20 @@ function drawMap() {
     view.mapMarks.push({ px, py, r: face ? size / 2 : 6, title: view.names.characters[c] ? nameOf(c) : "", character: c });
   }
   if (moving) redrawMap();
-  // The goal rings turn: the map is drawn again at the ring's pace.
+  // The goal rings turn: each display frame, the map is drawn again once the
+  // ring's frame has moved on.
   if (goals.length && !goalRing.timer) {
-    goalRing.timer = setTimeout(() => {
-      goalRing.timer = null;
-      drawMap();
-    }, 2000 / 60);
+    const next = () => {
+      if (goalRing.shown < 0) {
+        goalRing.timer = null;
+      } else if (goalFrame() !== goalRing.shown) {
+        goalRing.timer = null;
+        drawMap();
+      } else {
+        goalRing.timer = requestAnimationFrame(next);
+      }
+    };
+    goalRing.timer = requestAnimationFrame(next);
   }
 }
 
