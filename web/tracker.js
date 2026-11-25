@@ -1784,164 +1784,33 @@ function drawBattle() {
   glyphs(panel);
 }
 
-// The walkable floor as triangles: their corners, middles and neighbours
-// across shared edges (with the edge's middle), kept with the floor.
-function floorMesh(floor) {
-  if (floor.mesh) return floor.mesh;
-  const triangles = [];
-  for (const group of floor.groups) {
-    if (group.kind !== 0 || group.off) continue;
-    const [ox, oz] = group.origin;
-    const t = group.triangles;
-    for (let i = 0; i + 6 < t.length; i += 7) {
-      triangles.push([[t[i] + ox, t[i + 1] + oz], [t[i + 2] + ox, t[i + 3] + oz], [t[i + 4] + ox, t[i + 5] + oz]]);
-    }
-  }
-  const key = ([x, z]) => `${Math.round(x)},${Math.round(z)}`;
-  const byEdge = new Map();
-  const links = triangles.map(() => []);
-  const index = new Map();
-  triangles.forEach((corners, n) => {
-    index.set(corners.map(key).join(";"), n);
-    for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
-      const name = [key(corners[a]), key(corners[b])].sort().join("|");
-      const middle = [(corners[a][0] + corners[b][0]) / 2, (corners[a][1] + corners[b][1]) / 2];
-      const others = byEdge.get(name) ?? [];
-      for (const other of others) {
-        links[n].push([other, middle]);
-        links[other].push([n, middle]);
+// The camp map's goal ring (archive 5 member 746 under its looping animation
+// 750), every other frame of the loop; the loop's length comes from the
+// feed's index. Asked for again with each game reached.
+const goalRing = { frames: [], timer: null };
+
+function loadGoalRing() {
+  goalRing.frames = [];
+  fetch(artUrl("index.json"))
+    .then((response) => (response.ok ? response.json() : null))
+    .then((index) => {
+      const length = index?.paf?.["5"]?.["750"] ?? 0;
+      for (let frame = 0; frame < length; frame += 2) {
+        const image = new Image();
+        image.onload = () => drawMap();
+        image.src = artUrl(`paf/5/746/at-750-${frame}.png`);
+        goalRing.frames.push(image);
       }
-      byEdge.set(name, [...others, n]);
-    }
-  });
-  // Floor groups meet without sharing corners: outer edges that lie along
-  // each other join their triangles too, through the middle of the overlap.
-  const outer = [];
-  triangles.forEach((corners, n) => {
-    for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
-      if (byEdge.get([key(corners[a]), key(corners[b])].sort().join("|")).length === 1) {
-        outer.push([n, corners[a], corners[b]]);
-      }
-    }
-  });
-  const near = 12;
-  for (let i = 0; i < outer.length; i++) {
-    const [n, a, b] = outer[i];
-    for (let j = i + 1; j < outer.length; j++) {
-      const [m, c, d] = outer[j];
-      if (m === n) continue;
-      const close = [
-        ...[a, b].filter((point) => segmentDistance(point, c, d) <= near),
-        ...[c, d].filter((point) => segmentDistance(point, a, b) <= near),
-      ];
-      // A real stretch of shared edge, not two corners touching.
-      const span = Math.max(0, ...close.flatMap((p) => close.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1]))));
-      if (span < 2 * near) continue;
-      const middle = [close.reduce((sum, [x]) => sum + x, 0) / close.length,
-        close.reduce((sum, [, z]) => sum + z, 0) / close.length];
-      links[n].push([m, middle]);
-      links[m].push([n, middle]);
-    }
-  }
-  const middles = triangles.map(([a, b, c]) => [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3]);
-  floor.mesh = { triangles, links, middles, index, key };
-  return floor.mesh;
+    })
+    .catch(() => {});
 }
 
-// The floor triangle under a point, else the one whose middle is nearest.
-function triangleAt(mesh, point) {
-  let best = -1;
-  let distance = Infinity;
-  for (let n = 0; n < mesh.triangles.length; n++) {
-    if (insideTriangle(point, mesh.triangles[n])) return n;
-    const d = Math.hypot(point[0] - mesh.middles[n][0], point[1] - mesh.middles[n][1]);
-    if (d < distance) {
-      distance = d;
-      best = n;
-    }
-  }
-  return best;
-}
-
-// The shortest walk over the floor from a point to the nearest goal (exit
-// triangles, or points), as the points to draw: the start, the middles of
-// the edges it crosses, and the goal. Kept until Jack's triangle or the
-// goals change.
-const walk = { key: null, points: null };
-
-function floorPath(floor, map, from, goalTriangles, goalPoints) {
-  const mesh = floorMesh(floor);
-  const start = triangleAt(mesh, from);
-  if (start < 0) return null;
-  const goals = new Map();
-  for (const corners of goalTriangles) {
-    const n = mesh.index.get(corners.map(mesh.key).join(";"));
-    if (n != null) goals.set(n, mesh.middles[n]);
-  }
-  for (const point of goalPoints) {
-    const n = triangleAt(mesh, point);
-    if (n >= 0) goals.set(n, point);
-  }
-  if (!goals.size) return null;
-  const key = `${map}|${start}|${[...goals].map(([n, [x, z]]) => `${n}:${Math.round(x)},${Math.round(z)}`).join(";")}`;
-  if (walk.key !== key) {
-    walk.key = key;
-    walk.points = null;
-    const count = mesh.triangles.length;
-    const cost = new Float64Array(count).fill(Infinity);
-    const back = new Int32Array(count).fill(-1);
-    const entry = new Array(count);
-    cost[start] = 0;
-    entry[start] = from;
-    // A binary heap of [cost, triangle].
-    const heap = [[0, start]];
-    const push = (item) => {
-      heap.push(item);
-      for (let i = heap.length - 1; i > 0;) {
-        const parent = (i - 1) >> 1;
-        if (heap[parent][0] <= heap[i][0]) break;
-        [heap[parent], heap[i]] = [heap[i], heap[parent]];
-        i = parent;
-      }
-    };
-    const pop = () => {
-      const top = heap[0];
-      const last = heap.pop();
-      if (heap.length) {
-        heap[0] = last;
-        for (let i = 0; ;) {
-          const [l, r] = [2 * i + 1, 2 * i + 2];
-          let least = i;
-          if (l < heap.length && heap[l][0] < heap[least][0]) least = l;
-          if (r < heap.length && heap[r][0] < heap[least][0]) least = r;
-          if (least === i) break;
-          [heap[least], heap[i]] = [heap[i], heap[least]];
-          i = least;
-        }
-      }
-      return top;
-    };
-    while (heap.length) {
-      const [spent, n] = pop();
-      if (spent > cost[n]) continue;
-      if (goals.has(n)) {
-        const points = [goals.get(n)];
-        for (let at = n; at !== start; at = back[at]) points.push(entry[at]);
-        walk.points = points.reverse();
-        break;
-      }
-      for (const [next, middle] of mesh.links[n]) {
-        const step = spent + Math.hypot(middle[0] - entry[n][0], middle[1] - entry[n][1]);
-        if (step < cost[next]) {
-          cost[next] = step;
-          back[next] = n;
-          entry[next] = middle;
-          push([step, next]);
-        }
-      }
-    }
-  }
-  return walk.points ? [from, ...walk.points] : null;
+// The goal ring at a point of the map, turning at the game's pace.
+function drawGoal(g, px, py, size) {
+  const ready = goalRing.frames.filter((image) => image.complete && image.naturalWidth);
+  if (!ready.length) return;
+  const image = ready[Math.floor(performance.now() / (2000 / 60)) % ready.length];
+  g.drawImage(image, px - size / 2, py - size / 2, size, size);
 }
 
 function drawMap() {
@@ -2064,10 +1933,9 @@ function drawMap() {
   // Exits Jack can take: their trigger floor shaded, and the destination's
   // name plate beside it.
   const route = navNext();
-  // Where the drawn path leads: the route's exits, its statue, or what a
-  // navigation reached.
-  const routeGoals = [];
-  const pathEnds = [];
+  // Where navigation leads on this map: the route's exits, its statue, or
+  // what it reached; each gets the goal ring.
+  const goals = [];
   {
     for (const { destination, triangles } of reachedSpots(usableExits(map, floor), floor)) {
       let [cx, cz] = [0, 0];
@@ -2076,14 +1944,13 @@ function drawMap() {
         cz += (triangle[0][1] + triangle[1][1] + triangle[2][1]) / 3 / triangles.length;
       }
       const middle = [cx, cz];
-      // The exit a navigation route takes stands out.
       // The exit a navigation route takes stands out; the others fade.
       const onRoute = route?.exit(destination);
       g.globalAlpha = route && !onRoute ? 0.45 : 1;
       g.fillStyle = onRoute ? "rgba(215, 125, 25, 0.8)" : "rgba(60, 120, 70, 0.4)";
       g.strokeStyle = onRoute ? "rgba(140, 70, 10, 0.95)" : "rgba(40, 90, 50, 0.6)";
       g.lineWidth = onRoute ? 2 : 1;
-      if (onRoute) routeGoals.push(...triangles);
+      if (onRoute) goals.push(middle);
       for (const triangle of triangles) {
         g.beginPath();
         triangle.forEach(([x, z], k) => (k ? g.lineTo(...at(x, z)) : g.moveTo(...at(x, z))));
@@ -2103,19 +1970,11 @@ function drawMap() {
     }
     g.globalAlpha = 1;
   }
-  // A statue warp on the route: the statue marked, with the name of where
-  // it leads.
+  // A statue warp on the route: the statue, with the name of where it leads.
   const statue = route?.warps.length ? keyedActors().find(({ c }) => c === STATUE) : null;
   if (statue) {
-    pathEnds.push([statue.x, statue.z]);
+    goals.push([statue.x, statue.z]);
     const [px, py] = at(statue.x, statue.z);
-    g.fillStyle = "rgba(215, 125, 25, 0.8)";
-    g.strokeStyle = "rgba(140, 70, 10, 0.95)";
-    g.lineWidth = 2;
-    g.beginPath();
-    g.arc(px, py, 10 * unit, 0, Math.PI * 2);
-    g.fill();
-    g.stroke();
     const plate = plateOf(route.warps[0]);
     if (plate) {
       const h = 26 * unit;
@@ -2125,50 +1984,19 @@ function drawMap() {
       g.drawImage(plate, x, y, w, h);
     }
   }
-  // What a navigation reached: ringed, the path leading to it.
+  // What a navigation reached: the person, or what gives the step's item.
   const ringed = new Set(view.ring?.actors ?? []);
   for (const { key, c, x: rawX, z: rawZ } of keyedActors()) {
     if (!ringed.has(c)) continue;
     const m = motion.actors.get(key);
-    const [x, z] = m ? glide(m, now) : [rawX, rawZ];
-    pathEnds.push([x, z]);
-    if (c < view.state.records.length) continue;
-    const [px, py] = at(x, z);
-    g.lineWidth = 3;
-    g.strokeStyle = "rgba(215, 125, 25, 0.95)";
-    g.beginPath();
-    g.arc(px, py, 12 * unit, 0, Math.PI * 2);
-    g.stroke();
+    goals.push(m ? glide(m, now) : [rawX, rawZ]);
   }
   for (const item of view.ring?.items ?? []) {
     const spot = itemSpot(floor, item);
-    if (!spot || (item.flag && flagValue(item.flag[0], item.flag[1]) === 3)) continue;
-    pathEnds.push(spot);
-    const [px, py] = at(...spot);
-    g.lineWidth = 3;
-    g.strokeStyle = "rgba(215, 125, 25, 0.95)";
-    g.beginPath();
-    g.arc(px, py, 12 * unit, 0, Math.PI * 2);
-    g.stroke();
+    if (spot && !(item.flag && flagValue(item.flag[0], item.flag[1]) === 3)) goals.push(spot);
   }
-  // The walk there: a dashed line over the floor from Jack.
-  const jack = keyedActors().find(({ c }) => c === view.state.current_character);
-  if (jack && (routeGoals.length || pathEnds.length)) {
-    const m = motion.actors.get(jack.key);
-    const start = m ? glide(m, now) : [jack.x, jack.z];
-    const points = floorPath(floor, map, start, routeGoals, pathEnds);
-    if (points) {
-      g.save();
-      g.setLineDash([8 * unit, 6 * unit]);
-      g.lineWidth = 4;
-      g.lineJoin = "round";
-      g.strokeStyle = "rgba(215, 125, 25, 0.95)";
-      g.beginPath();
-      points.forEach((point, index) => (index ? g.lineTo(...at(...point)) : g.moveTo(...at(...point))));
-      g.stroke();
-      g.restore();
-    }
-  }
+  // The goal rings, under the characters.
+  for (const goal of goals) drawGoal(g, ...at(...goal), 64 * unit);
   // Field enemies: red dots, under the characters.
   for (const actor of keyedActors()) {
     if (!isEnemy(actor)) continue;
@@ -2217,17 +2045,16 @@ function drawMap() {
       g.arc(px, py, 5, 0, Math.PI * 2);
       g.fill();
     }
-    // The person a navigation reached.
-    if (ringed.has(c)) {
-      g.lineWidth = 3;
-      g.strokeStyle = "rgba(215, 125, 25, 0.95)";
-      g.beginPath();
-      g.arc(px, py, (face ? size / 2 : 5) + 6 * unit, 0, Math.PI * 2);
-      g.stroke();
-    }
     view.mapMarks.push({ px, py, r: face ? size / 2 : 6, title: view.names.characters[c] ? nameOf(c) : "", character: c });
   }
   if (moving) redrawMap();
+  // The goal rings turn: the map is drawn again at the ring's pace.
+  if (goals.length && !goalRing.timer) {
+    goalRing.timer = setTimeout(() => {
+      goalRing.timer = null;
+      drawMap();
+    }, 2000 / 60);
+  }
 }
 
 // The marker under a point of the map canvas.
@@ -2349,6 +2176,7 @@ function connect() {
     view.dayTicks = JSON.parse(event.data).day_ticks;
     // Map names come from the game just reached.
     plateKeys.clear();
+    loadGoalRing();
     // The card layout comes from the game just reached.
     view.hpLayout = null;
     // In the app the art comes from the game just found: what failed before
