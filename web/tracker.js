@@ -322,6 +322,168 @@ function availableNow(c) {
   }
 }
 
+// ---------------------------------------------------------------- navigation
+
+// Navigation leads to a person (wherever they are, or to their next stop
+// while they are on no map) or to a step's places: view.nav is { person } or
+// { maps }. Reaching their map ends it; a person reached keeps a ring on the
+// map until Jack leaves it (view.ring).
+const STATUE = 2215;
+const onMap = (map) => map > 0 && map < 9999;
+
+// Where a person is now, else where their next stop today takes them.
+function personMap(c) {
+  const now = view.state.person_maps?.[c];
+  if (onMap(now)) return now;
+  const time = daySeconds();
+  return todaysStops(c).find(([from, , map]) => from > time && onMap(map))?.[2] ?? null;
+}
+
+function navMaps(target) {
+  if (target.person == null) return target.maps;
+  const map = personMap(target.person);
+  return map ? [map] : [];
+}
+
+// The journey pig statues Jack can warp from (working) and to (registered),
+// as [point, map].
+function statues() {
+  const data = view.data.statues;
+  if (!data || !allHold(data.needs, 0)) return { from: [], to: [] };
+  return {
+    from: data.points.filter(([n]) => !flag(4657 + n)),
+    to: data.points.filter(([n]) => flag(1599 + n)),
+  };
+}
+
+// Each map's distance to the nearest target in moves Jack can make: the
+// exits he can take (read as reachable() reads them) and statue warps,
+// counted back from the targets.
+const routes = { key: null, distance: null };
+
+function distances(targets) {
+  const key = `${targets.join(",")}|${view.state.flags.join(",")}`;
+  if (routes.key === key) return routes.distance;
+  const into = new Map();
+  const link = (from, to) => {
+    if (!into.has(to)) into.set(to, []);
+    into.get(to).push(from);
+  };
+  for (const [from, rows] of Object.entries(view.data.exits ?? {})) {
+    const taken = new Set();
+    for (const [exit, destination, checks] of rows) {
+      if (taken.has(exit) || !allHold(checks, 0)) continue;
+      taken.add(exit);
+      if (destination) link(Number(from), destination);
+    }
+  }
+  const { from, to } = statues();
+  for (const [n, map] of from) for (const [m, there] of to) if (m !== n && map !== there) link(map, there);
+  const distance = new Map(targets.map((map) => [map, 0]));
+  const queue = [...targets];
+  for (let i = 0; i < queue.length; i++) {
+    for (const before of into.get(queue[i]) ?? []) {
+      if (distance.has(before)) continue;
+      distance.set(before, distance.get(queue[i]) + 1);
+      queue.push(before);
+    }
+  }
+  routes.key = key;
+  routes.distance = distance;
+  return distance;
+}
+
+// The moves out of Jack's map that lie on a shortest route: whether an
+// exit's destination does, and the maps its statue's warps lead on to.
+function navNext() {
+  if (!view.nav || !view.state) return null;
+  const distance = distances(navMaps(view.nav));
+  const here = distance.get(view.state.map);
+  if (!here) return null;
+  const next = (map) => distance.get(map) === here - 1;
+  const { from, to } = statues();
+  const statue = from.find(([, map]) => map === view.state.map);
+  return {
+    exit: next,
+    warps: statue ? to.filter(([m, map]) => m !== statue[0] && next(map)).map(([, map]) => map) : [],
+  };
+}
+
+function canNavigate(target) {
+  if (!view.state || storyEvent()) return false;
+  if (target.person != null && view.state.party.includes(target.person)) return false;
+  const maps = navMaps(target);
+  if (!maps.length || (target.person == null && maps.includes(view.state.map))) return false;
+  return distances(maps).has(view.state.map);
+}
+
+// Ended by a story event, by reaching the target's map, or once no route
+// leads there.
+function updateNav() {
+  if (view.ring && (view.state.map !== view.ring.map || storyEvent())) view.ring = null;
+  const nav = view.nav;
+  if (!nav) return;
+  const maps = navMaps(nav);
+  if (storyEvent() || !maps.length) {
+    view.nav = null;
+  } else if (maps.includes(view.state.map)) {
+    view.nav = null;
+    if (nav.person != null) view.ring = { c: nav.person, map: view.state.map };
+  } else if (!distances(maps).has(view.state.map)) {
+    view.nav = null;
+  }
+}
+
+const sameNav = (a, b) => a != null && b != null && a.person === b.person
+  && String(a.maps ?? "") === String(b.maps ?? "");
+
+function startNav(target) {
+  view.nav = target;
+  view.ring = null;
+  closeDetail();
+  showTab("map");
+  redraw();
+}
+
+function stopNav() {
+  view.nav = null;
+  redraw();
+}
+
+function navButton(target) {
+  if (sameNav(view.nav, target)) return el("button", { class: "nav-button", type: "button", onclick: stopNav }, "Stop");
+  if (!canNavigate(target)) return null;
+  return el("button", { class: "nav-button", type: "button", onclick: () => startNav(target) }, "Navigate");
+}
+
+// Where a step sends Jack: the other person it names, else its places.
+function stepTarget(step, c) {
+  const person = step.talk ?? step.duel ?? step.give?.[0];
+  if (person != null) return person === c ? null : { person };
+  if (step.go != null) return { maps: [step.go] };
+  if (step.at?.length) return { maps: [...new Set(openWindows(step).map(([map]) => map))] };
+  return null;
+}
+
+// The target on the top bar while navigating: their portrait (none for
+// someone without one) and the map it leads to, then a Stop button.
+function drawNav() {
+  const node = document.getElementById("nav");
+  const nav = view.state ? view.nav : null;
+  node.hidden = !nav || view.inBattle;
+  if (!nav) return;
+  const map = navMaps(nav)[0];
+  const signature = `${nav.person != null ? portraitUrl(nav.person) : ""}|${map}`;
+  if (node.dataset.signature === signature) return;
+  node.dataset.signature = signature;
+  const card = nav.person != null
+    ? el("img", { class: "nav-card", src: portraitUrl(nav.person), alt: "", onerror: (event) => event.target.remove() })
+    : null;
+  node.replaceChildren(...[card, map ? plate(map) : null].filter(Boolean),
+    el("button", { class: "nav-button", type: "button", onclick: stopNav }, "Stop"));
+  glyphs(node);
+}
+
 // ---------------------------------------------------------------- words
 
 const nameOf = (c) => view.names.characters[c] || `#${c}`;
@@ -799,6 +961,7 @@ function drawTop() {
     shown.delete("where");
     where.textContent = "";
     drawClock();
+    drawNav();
     setText(counts, "");
     lead.removeAttribute("src");
     return;
@@ -812,6 +975,7 @@ function drawTop() {
       : []));
   }
   drawClock();
+  drawNav();
   setText(counts, `Recruited ${have} / ${total}`);
   counts.hidden = view.tab === "map";
   const url = portraitUrl(view.state.current_character);
@@ -831,6 +995,7 @@ function drawClock() {
 
 function draw() {
   if (!view.data) return;
+  if (view.state) updateNav();
   drawTop();
   if (!view.state) {
     shown.delete("recruits");
@@ -881,6 +1046,8 @@ function openDetail(c) {
   }
   const schedule = scheduleList(c);
   if (schedule) body.push(schedule);
+  const go = navButton({ person: c });
+  if (go) body.unshift(el("p", { class: "nav-line" }, go));
   const signature = `${c}|${body.map((node) => node.outerHTML).join("")}`;
   if (!changed("detail", signature)) return;
   setText(document.getElementById("detail-name"), nameOf(c));
@@ -943,7 +1110,9 @@ function recruitDetail(r) {
         ? el("div", { class: "answers" }, el("h4", {}, "Answers"),
           el("ul", {}, ...step.answers.map(([question, answer]) => el("li", {}, `${question}: ${answer}`))))
         : null;
-      return el("li", { class: state }, el("span", { class: "line" }, stepText(step)), wait, image, answers);
+      const target = finished[index] ? null : stepTarget(step, c);
+      const go = target ? navButton(target) : null;
+      return el("li", { class: state }, el("span", { class: "line" }, stepText(step)), go, wait, image, answers);
     })));
   } else {
     const talk = ((r.talk ?? [])[gates.indexOf(best)] ?? []).filter((check) => words(check, c) != null);
@@ -1539,6 +1708,7 @@ function drawBattle() {
   // gives way to the battle view only on its own tab.
   document.getElementById("where").hidden = on;
   document.getElementById("clock").hidden = on || !view.state;
+  document.getElementById("nav").hidden = on || !view.state || !view.nav;
   document.getElementById("lead-card").hidden = on && view.tab === "map";
   const panel = document.getElementById("battle");
   panel.hidden = !on;
@@ -1715,6 +1885,7 @@ function drawMap() {
   let moving = false;
   // Exits Jack can take: their trigger floor shaded, and the destination's
   // name plate beside it.
+  const route = navNext();
   {
     for (const { destination, triangles } of reachedSpots(usableExits(map, floor), floor)) {
       let [cx, cz] = [0, 0];
@@ -1723,9 +1894,11 @@ function drawMap() {
         cz += (triangle[0][1] + triangle[1][1] + triangle[2][1]) / 3 / triangles.length;
       }
       const middle = [cx, cz];
-      g.fillStyle = "rgba(60, 120, 70, 0.4)";
-      g.strokeStyle = "rgba(40, 90, 50, 0.6)";
-      g.lineWidth = 1;
+      // The exit a navigation route takes stands out.
+      const onRoute = route?.exit(destination);
+      g.fillStyle = onRoute ? "rgba(215, 125, 25, 0.8)" : "rgba(60, 120, 70, 0.4)";
+      g.strokeStyle = onRoute ? "rgba(140, 70, 10, 0.95)" : "rgba(40, 90, 50, 0.6)";
+      g.lineWidth = onRoute ? 2 : 1;
       for (const triangle of triangles) {
         g.beginPath();
         triangle.forEach(([x, z], k) => (k ? g.lineTo(...at(x, z)) : g.moveTo(...at(x, z))));
@@ -1741,6 +1914,27 @@ function drawMap() {
       // Kept inside the canvas.
       const x = Math.max(2, Math.min(width - w - 2, px - w / 2));
       const y = Math.max(2, Math.min(height - h - 2, py - h - 6));
+      g.drawImage(plate, x, y, w, h);
+    }
+  }
+  // A statue warp on the route: the statue marked, with the name of where
+  // it leads.
+  const statue = route?.warps.length ? keyedActors().find(({ c }) => c === STATUE) : null;
+  if (statue) {
+    const [px, py] = at(statue.x, statue.z);
+    g.fillStyle = "rgba(215, 125, 25, 0.8)";
+    g.strokeStyle = "rgba(140, 70, 10, 0.95)";
+    g.lineWidth = 2;
+    g.beginPath();
+    g.arc(px, py, 10 * unit, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    const plate = plateOf(route.warps[0]);
+    if (plate) {
+      const h = 26 * unit;
+      const w = plate.naturalWidth * (h / plate.naturalHeight);
+      const x = Math.max(2, Math.min(width - w - 2, px - w / 2));
+      const y = Math.max(2, Math.min(height - h - 2, py - h - 14 * unit));
       g.drawImage(plate, x, y, w, h);
     }
   }
@@ -1791,6 +1985,14 @@ function drawMap() {
       g.beginPath();
       g.arc(px, py, 5, 0, Math.PI * 2);
       g.fill();
+    }
+    // The person a navigation reached.
+    if (view.ring?.c === c) {
+      g.lineWidth = 3;
+      g.strokeStyle = "rgba(215, 125, 25, 0.95)";
+      g.beginPath();
+      g.arc(px, py, (face ? size / 2 : 5) + 6 * unit, 0, Math.PI * 2);
+      g.stroke();
     }
     view.mapMarks.push({ px, py, r: face ? size / 2 : 6, title: view.names.characters[c] ? nameOf(c) : "", character: c });
   }
