@@ -2403,9 +2403,20 @@ async function loadNames() {
   if (!font.metrics) await loadFont();
 }
 
-const STYLE_ART = { back: "back.png", font: "font.png", tab0: "tab/0.png", tab1: "tab/1.png", tab2: "tab/2.png",
-  tab0on: "tab/0-on.png", tab1on: "tab/1-on.png", tab2on: "tab/2-on.png", message: "message.png",
-  party: "party.png" };
+// The camp menu's back and tabs, the message box and the party frame, drawn
+// by the feed's generic paths.
+const STYLE_ART = {
+  back: "paf/5/18/hide-2,3/join/common/opaque.png",
+  font: "font.png",
+  tab0: "paf/5/20/play-32/hide-2,3.png",
+  tab1: "paf/5/22/play-32/hide-2,3.png",
+  tab2: "paf/5/24/play-32/hide-2,3.png",
+  tab0on: "paf/5/20/play-32,36/hide-2,3.png",
+  tab1on: "paf/5/22/play-32,36/hide-2,3.png",
+  tab2on: "paf/5/24/play-32,36/hide-2,3.png",
+  message: "paf/6/1/end/only-0.png",
+  party: "window/13/9/plates-2.png",
+};
 
 // The stylesheet's pictures from the app's art scheme; each connection asks
 // for them afresh.

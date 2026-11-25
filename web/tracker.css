@@ -2,16 +2,16 @@
    and dark ink lettering. */
 :root {
   /* The game's art; the app points these at its own art scheme. */
-  --art-back: url("art/back.png");
+  --art-back: url("art/paf/5/18/hide-2,3/join/common/opaque.png");
   --art-font: url("art/font.png");
-  --art-tab0: url("art/tab/0.png");
-  --art-tab1: url("art/tab/1.png");
-  --art-tab2: url("art/tab/2.png");
-  --art-tab0on: url("art/tab/0-on.png");
-  --art-tab1on: url("art/tab/1-on.png");
-  --art-tab2on: url("art/tab/2-on.png");
-  --art-message: url("art/message.png");
-  --art-party: url("art/party.png");
+  --art-tab0: url("art/paf/5/20/play-32/hide-2,3.png");
+  --art-tab1: url("art/paf/5/22/play-32/hide-2,3.png");
+  --art-tab2: url("art/paf/5/24/play-32/hide-2,3.png");
+  --art-tab0on: url("art/paf/5/20/play-32,36/hide-2,3.png");
+  --art-tab1on: url("art/paf/5/22/play-32,36/hide-2,3.png");
+  --art-tab2on: url("art/paf/5/24/play-32,36/hide-2,3.png");
+  --art-message: url("art/paf/6/1/end/only-0.png");
+  --art-party: url("art/window/13/9/plates-2.png");
 
   --ink: #2f2113;
   --ink-soft: #5a4630;
