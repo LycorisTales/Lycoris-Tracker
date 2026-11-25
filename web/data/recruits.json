@@ -9792,7 +9792,8 @@
                   {"routine": [153, 2]},
                   {"any": [{"record_value": [300, "field_81", 2]}, {"routine": [153, 2]}]}
                 ]
-              }
+              },
+              {"routine": [153, 2]}
             ]
           }
         ]
@@ -10047,6 +10048,14 @@
                     "all": [
                       {"jack_level_vs_own": -5},
                       {"flag": 1013},
+                      {"routine": [181, 1]},
+                      {"record_value": [181, "field_81", 4]}
+                    ]
+                  },
+                  {
+                    "all": [
+                      {"jack_level_vs_own": -5},
+                      {"flag": 1013},
                       {"flag": 670},
                       {"routine": [181, 1]}
                     ]
@@ -10058,6 +10067,14 @@
           {
             "any": [
               {"routine": [181, 2]},
+              {
+                "all": [
+                  {"jack_level_vs_own": -5},
+                  {"flag": 1013},
+                  {"routine": [181, 1]},
+                  {"record_value": [181, "field_81", 4]}
+                ]
+              },
               {
                 "all": [
                   {"jack_level_vs_own": -5},
@@ -11229,7 +11246,7 @@
     {
       "character": 216,
       "side": "nonhuman",
-      "gates": [[{"jack_level_vs_own": -5}, {"flag": 1053}, {"flag": 1013}, {"routine": [216, 1]}]],
+      "gates": [[{"jack_level_vs_own": -5}, {"flag": 1053}, {"flag": 1013}]],
       "talk": [[{"record_compare": [216, "field_81", "==", 2]}]],
       "steps": [
         {
@@ -12263,7 +12280,18 @@
               }
             ]
           },
-          {"routine": [293, 1]}
+          {
+            "any": [
+              {"routine": [293, 1]},
+              {
+                "all": [
+                  {"routine": [153, 2]},
+                  {"any": [{"record_value": [300, "field_81", 2]}, {"routine": [153, 2]}]}
+                ]
+              },
+              {"routine": [153, 2]}
+            ]
+          }
         ]
       ],
       "talk": [[{"record_compare": [293, "field_81", "==", 1]}]],
