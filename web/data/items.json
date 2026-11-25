@@ -286,10 +286,7 @@
     {"script": 206, "object": "EVA_OR_kinoko04", "items": [856], "flag": [3010, 2]},
     {"script": 208, "object": "EVA_treasure01", "items": [848], "flag": [2002, 2]}
   ],
-  "294": [
-    {"script": 203, "object": "EVA_OR_kinoko02", "items": [825], "flag": [2584, 2]},
-    {"script": 206, "object": "EVA_OR_kinoko05", "items": [825], "flag": [2512, 2]}
-  ],
+  "294": [{"script": 206, "object": "EVA_OR_kinoko05", "items": [825], "flag": [2512, 2]}],
   "304": [{"script": 211, "object": "EVA_treasure01", "items": [125], "flag": [2128, 2]}],
   "310": [
     {"script": 208, "object": "EVA_OR_min02", "items": [163], "flag": [2738, 2]},
@@ -345,7 +342,6 @@
   "414": [{"script": 202, "object": "EVA_treasure01", "items": [103], "flag": [2060, 2]}],
   "421": [{"script": 204, "object": "EVA_treasure01", "items": [648], "flag": [2062, 2]}],
   "433": [{"script": 202, "object": "EVA_treasure01", "items": [843], "flag": [2126, 2]}],
-  "437": [{"script": 202, "object": "EVA_treasure01", "items": [145], "flag": [2158, 2]}],
   "440": [
     {"script": 202, "object": "EVA_OR_mmin01", "items": [860], "flag": [2278, 2]},
     {"script": 203, "object": "EVA_OR_mmin03", "items": [864], "flag": [2326, 2]},
@@ -495,8 +491,7 @@
   "742": [{"script": 202, "object": "EVA_OR_normal01", "items": [823], "flag": [2984, 2]}],
   "744": [
     {"script": 203, "object": "EVA_treasure01", "items": [], "flag": [2076, 2], "money": 1000},
-    {"script": 204, "object": "EVA_OR_mmin01", "items": [], "flag": [2982, 2], "money": 100},
-    {"script": 207, "object": "EVA_treasure01", "items": [], "flag": [2076, 2], "money": 500}
+    {"script": 204, "object": "EVA_OR_mmin01", "items": [], "flag": [2982, 2], "money": 100}
   ],
   "754": [{"script": 202, "object": "EVA_OR_normal01", "items": [735], "flag": [2992, 2]}],
   "775": [{"script": 202, "object": "EVA_OR_min01", "items": [857], "flag": [2364, 2]}],
