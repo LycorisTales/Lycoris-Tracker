@@ -1972,6 +1972,23 @@ function drawGoal(g, px, py, size, frame) {
   }
 }
 
+// The camera's view of the map as Jack arrived (no story event running),
+// held for the visit: the map is drawn turned to it, the direction the camera
+// looks along at the top. Until then, +z at the top. Taken from the message
+// after the one that brings the map, which may still carry the last map's
+// camera.
+function noteMapView() {
+  const map = view.state?.map;
+  if (view.mapView?.map !== map) {
+    view.mapView = { map, axes: null };
+    return false;
+  }
+  const camera = view.state?.camera;
+  if (view.mapView.axes || !camera || storyEvent()) return false;
+  view.mapView.axes = camera.map((v) => v / 1000);
+  return true;
+}
+
 function drawMap() {
   // Set again below while goal rings are drawn; else their redraws stop.
   goalRing.shown = -1;
@@ -1988,7 +2005,7 @@ function drawMap() {
   // As the debug build's landscape line view draws it: every group's wall
   // lines at the group's position now (the feed's `landscape`; at rest
   // before it arrives), groups switched off left out, fitted to the lines,
-  // +z up.
+  // turned to the camera's view.
   const live = view.state.landscape ?? [];
   const lines = [];
   floor.groups.forEach((group, index) => {
@@ -2003,31 +2020,35 @@ function drawMap() {
     canvas.height = 0;
     return;
   }
-  // `top` is the largest z (drawn at the top), `bottom` the smallest.
+  // A world point as across (right on screen) and up the map.
+  const axes = view.mapView?.map === map && view.mapView.axes ? view.mapView.axes : [1, 0, 0, 1];
+  const turn = (x, z) => [x * axes[0] + z * axes[1], x * axes[2] + z * axes[3]];
+  // `top` is the furthest up (drawn at the top), `bottom` the nearest.
   let [left, top, right, bottom] = [Infinity, -Infinity, -Infinity, Infinity];
+  const widen = ([u, v]) => {
+    left = Math.min(left, u);
+    right = Math.max(right, u);
+    top = Math.max(top, v);
+    bottom = Math.min(bottom, v);
+  };
   for (const [x1, z1, x2, z2] of lines) {
-    left = Math.min(left, x1, x2);
-    right = Math.max(right, x1, x2);
-    top = Math.max(top, z1, z2);
-    bottom = Math.min(bottom, z1, z2);
+    widen(turn(x1, z1));
+    widen(turn(x2, z2));
   }
   // Room for the items too. Characters and enemies past the walls do not
   // widen the map, and on one map it never shrinks, so it holds still.
   for (const [x, z] of (view.items?.[map] ?? []).filter((item) => !item.quest).map((item) => itemSpot(floor, item))
     .filter(Boolean)) {
-    left = Math.min(left, x);
-    right = Math.max(right, x);
-    top = Math.max(top, z);
-    bottom = Math.min(bottom, z);
+    widen(turn(x, z));
   }
-  const held = view.mapBounds?.map === map ? view.mapBounds : null;
+  const held = view.mapBounds?.map === map && view.mapBounds.axes === axes ? view.mapBounds : null;
   if (held) {
     left = Math.min(left, held.left);
     right = Math.max(right, held.right);
     top = Math.max(top, held.top);
     bottom = Math.min(bottom, held.bottom);
   }
-  view.mapBounds = { map, left, right, top, bottom };
+  view.mapBounds = { map, axes, left, right, top, bottom };
   const pad = 24;
   // As tall as the window leaves below the top bar (the page's bottom margin
   // kept), so the Map tab does not scroll; never under 40% of the window.
@@ -2052,7 +2073,10 @@ function drawMap() {
   g.setTransform(ratio, 0, 0, ratio, 0, 0);
   // Centred across the canvas when the window's height limits the scale.
   const across = (width - (right - left) * scale) / 2;
-  const at = (x, z) => [across + (x - left) * scale, pad + (top - z) * scale];
+  const at = (x, z) => {
+    const [u, v] = turn(x, z);
+    return [across + (u - left) * scale, pad + (top - v) * scale];
+  };
   g.strokeStyle = "rgba(47, 33, 19, 0.85)";
   g.lineWidth = 2;
   g.lineCap = "round";
@@ -2375,6 +2399,7 @@ function connect() {
     view.state = JSON.parse(event.data);
     view.bytes.clear();
     noteActors();
+    noteMapView();
     // Names come from the disc; a page opened before one was loaded asks again.
     if (view.state && !view.names.characters.length) loadNames().then(redraw);
     redraw();
@@ -2385,13 +2410,14 @@ function connect() {
     // The world clock and event values move every tick; they redraw nothing,
     // except value 3, the running story event.
     const quiet = Object.keys(change).every((key) => key === "clock" || key === "actors" || key === "landscape"
-      || key === "battle" || (key === "values" && !Object.hasOwn(change.values, "3")));
+      || key === "battle" || key === "camera" || (key === "values" && !Object.hasOwn(change.values, "3")));
     applyChange(change);
+    const turned = noteMapView();
     if (Object.hasOwn(change, "actors") || Object.hasOwn(change, "map")) noteActors();
     if (!quiet) redraw();
     // Moving characters redraw the map alone.
     else if (Object.hasOwn(change, "actors") || Object.hasOwn(change, "landscape")) redrawMap();
-    if (quiet && Object.hasOwn(change, "battle")) drawMap();
+    if (quiet && (turned || Object.hasOwn(change, "battle"))) drawMap();
     // Each new minute: the clock, and the open sheet's stops.
     if (quiet && Object.hasOwn(change, "clock") && drawClock() && view.open != null) openDetail(view.open);
   });
