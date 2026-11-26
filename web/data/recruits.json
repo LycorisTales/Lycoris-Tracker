@@ -5558,7 +5558,7 @@
           "text": "Talk to Cody{at}",
           "talk": 279,
           "done": [{"any": [{"record_compare": [4, "field_81", ">=", 6]}, {"recruited": [4]}]}],
-          "at": [[869, 26100, 35100]]
+          "at": [[869, 25500, 35100]]
         },
         {
           "text": "Talk to Rynka",
@@ -5966,7 +5966,7 @@
           "text": "Talk to Dennis{at}",
           "talk": 16,
           "done": [{"any": [{"record_compare": [16, "field_81", ">=", 1]}, {"recruited": [16]}]}],
-          "at": [[509, 29400, 39000], [509, 63000, 73200]]
+          "at": [[509, 28800, 39000], [509, 62400, 73200]]
         },
         {
           "text": "Pick up the {items 892} at {map 249} between 19:00 and 05:00",
@@ -6016,7 +6016,7 @@
       "steps": [
         {
           "duel": 17,
-          "at": [[508, 10800, 23400], [508, 62400, 79200]],
+          "at": [[508, 10200, 23400], [508, 62100, 79200]],
           "done": [{"recruited": [17]}]
         }
       ],
@@ -6381,7 +6381,7 @@
           "text": "Kick Rolec{at}",
           "talk": 27,
           "done": [{"recruited": [27]}],
-          "at": [[506, 30600, 39600], [506, 61800, 68400]]
+          "at": [[506, 30000, 39600], [506, 61200, 68400]]
         }
       ],
       "closes": [],
@@ -6964,7 +6964,7 @@
         [{"jack_level_vs": [40, -5]}, {"flag": 1013}, {"possible": 40}, {"routine": [37, 1]}]
       ],
       "talk": [[{"record_bit": [37, "field_82", 64]}, {"present": 40}, {"recruited": [40]}]],
-      "steps": [{"talk": 37, "at": [[652, 38400, 50400]], "done": [{"recruited": [37]}]}],
+      "steps": [{"talk": 37, "at": [[652, 37800, 50400]], "done": [{"recruited": [37]}]}],
       "closes": [{"missed": [40]}],
       "missable": true,
       "missable_through": [40]
@@ -7047,7 +7047,7 @@
             {"record_bit": [37, "field_82", 64]},
             {"present": 37}
           ],
-          "at": [[652, 39000, 51000]]
+          "at": [[652, 38100, 51000]]
         },
         {
           "text": "Collect 5 Gobpakken Seeds and 5 Pointura's Threads",
@@ -7068,7 +7068,7 @@
             {"has_item": [901, 5]},
             {"has_item": [902, 5]}
           ],
-          "at": [[652, 39000, 51000]]
+          "at": [[652, 38100, 51000]]
         }
       ],
       "checked": true,
@@ -7083,26 +7083,26 @@
         {
           "talk": 41,
           "done": [{"record_compare": [41, "field_81", ">=", 1]}],
-          "at": [[986, 61800, 68400]]
+          "at": [[986, 60900, 68400]]
         },
         {
           "give": [41, 903],
           "done": [{"record_compare": [41, "field_81", ">=", 3]}],
-          "at": [[986, 61800, 68400]]
+          "at": [[986, 60900, 68400]]
         },
         {
           "talk": 41,
           "again": true,
           "done": [{"record_compare": [41, "field_81", ">=", 4]}],
-          "at": [[986, 61800, 68400]]
+          "at": [[986, 60900, 68400]]
         },
         {
           "talk": 41,
           "again": true,
           "done": [{"record_compare": [41, "field_81", ">=", 5]}],
-          "at": [[986, 61800, 68400]]
+          "at": [[986, 60900, 68400]]
         },
-        {"talk": 41, "again": true, "done": [{"recruited": [41]}], "at": [[986, 61800, 68400]]}
+        {"talk": 41, "again": true, "done": [{"recruited": [41]}], "at": [[986, 60900, 68400]]}
       ],
       "checked": true,
       "missable": false
@@ -7151,7 +7151,7 @@
       "side": "human",
       "gates": [[{"flag": 1013}, {"routine": [45, 1]}]],
       "talk": [[{"record_bit": [45, "field_82", 64]}]],
-      "steps": [{"talk": 45, "at": [[819, 68700, 69000]], "done": [{"recruited": [45]}]}],
+      "steps": [{"talk": 45, "at": [[819, 67200, 69000]], "done": [{"recruited": [45]}]}],
       "closes": [],
       "missable": false
     },
@@ -7164,7 +7164,7 @@
         {
           "talk": 46,
           "done": [{"any": [{"record_compare": [46, "field_81", ">=", 1]}, {"recruited": [46]}]}],
-          "at": [[660, 15000, 50400], [660, 69300, 79200]]
+          "at": [[660, 14400, 50400], [660, 68700, 79200]]
         },
         {
           "talk": 53,
@@ -7174,7 +7174,7 @@
           "give": [46, 908],
           "done": [{"recruited": [46]}],
           "wait": [{"has_item": [908, 1]}],
-          "at": [[660, 15000, 50400], [660, 69300, 79200]]
+          "at": [[660, 14400, 50400], [660, 68700, 79200]]
         }
       ],
       "checked": true,
@@ -7425,10 +7425,10 @@
       "steps": [
         {
           "talk": 54,
-          "at": [[597, 47400, 64800]],
+          "at": [[597, 46800, 64800]],
           "done": [{"any": [{"record_compare": [54, "field_81", ">=", 1]}, {"recruited": [54]}]}]
         },
-        {"duel": 54, "at": [[597, 47400, 64800]], "done": [{"recruited": [54]}]}
+        {"duel": 54, "at": [[597, 46800, 64800]], "done": [{"recruited": [54]}]}
       ],
       "closes": [{"missed": [57, 58, 59, 61, 67]}],
       "missable": true,
@@ -7495,7 +7495,7 @@
       "steps": [
         {
           "go": 606,
-          "at": [[606, 64800, 79200]],
+          "at": [[606, 64200, 79200]],
           "done": [{"any": [{"record_compare": [56, "field_81", ">=", 1]}, {"recruited": [56]}]}]
         },
         {"talk": 56, "done": [{"recruited": [56]}]}
@@ -7685,7 +7685,7 @@
         ]
       ],
       "talk": [[{"present": 62}, {"record_compare": [62, "field_83", "!=", 0]}]],
-      "steps": [{"duel": 62, "at": [[600, 38100, 60300]], "done": [{"recruited": [62]}]}],
+      "steps": [{"duel": 62, "at": [[600, 37500, 60300]], "done": [{"recruited": [62]}]}],
       "closes": [],
       "missable": false
     },
@@ -8114,7 +8114,7 @@
       "steps": [
         {
           "talk": 67,
-          "at": [[590, 49800, 61200]],
+          "at": [[590, 48900, 61200]],
           "done": [
             {
               "any": [
@@ -8207,7 +8207,7 @@
       "talk": [
         [{"record_bit": [70, "field_82", 64]}, {"record_compare": [70, "field_7c", ">=", 3]}]
       ],
-      "steps": [{"talk": 70, "at": [[689, 72600, 7200]], "done": [{"recruited": [70]}]}],
+      "steps": [{"talk": 70, "at": [[689, 71700, 7200]], "done": [{"recruited": [70]}]}],
       "closes": [],
       "missable": false
     },
@@ -8639,7 +8639,7 @@
         ]
       ],
       "talk": [[{"present": 78}, {"record_compare": [78, "field_83", "!=", 0]}]],
-      "steps": [{"duel": 78, "done": [{"recruited": [78]}], "at": [[423, 46800, 54000]]}],
+      "steps": [{"duel": 78, "done": [{"recruited": [78]}], "at": [[423, 45600, 54000]]}],
       "closes": [],
       "missable": false
     },
@@ -8653,7 +8653,7 @@
           "text": "Talk to Jared{at} and answer \"Okay\"",
           "talk": 79,
           "done": [{"recruited": [79]}],
-          "at": [[775, 26400, 43200]]
+          "at": [[775, 25800, 43200]]
         }
       ],
       "closes": [],
@@ -8710,7 +8710,7 @@
           "talk": 80,
           "done": [{"recruited": [80]}],
           "wait": [{"record_compare": [80, "field_81", "!=", 0]}],
-          "at": [[770, 75900, 25200]]
+          "at": [[770, 75600, 25200]]
         }
       ],
       "closes": [],
@@ -8873,14 +8873,14 @@
       "steps": [
         {
           "talk": 36,
-          "at": [[668, 30600, 48000]],
+          "at": [[668, 29400, 48000]],
           "done": [{"any": [{"record_compare": [82, "field_81", ">=", 2]}, {"recruited": [82]}]}]
         },
         {
           "talk": 82,
           "at": [
-            [668, 34800, 49800],
-            [548, 57600, 69900],
+            [668, 33600, 49800],
+            [548, 56400, 69900],
             [940, 69900, 70800],
             [640, 70800, 72900],
             [819, 72900, 76800],
@@ -8912,7 +8912,7 @@
           "text": "Talk to Joaquel{at} and answer \"Sure\"",
           "talk": 83,
           "done": [{"any": [{"record_compare": [83, "field_81", ">=", 1]}, {"recruited": [83]}]}],
-          "at": [[779, 61200, 32400]]
+          "at": [[779, 60600, 32400]]
         },
         {
           "text": "Wait until Joaquel comes back, without going through the door he guards",
@@ -8944,7 +8944,7 @@
           "text": "Talk to Eon{at}",
           "talk": 84,
           "done": [{"any": [{"record_compare": [84, "field_81", ">=", 1]}, {"recruited": [84]}]}],
-          "at": [[784, 83400, 9600]]
+          "at": [[784, 82800, 9600]]
         },
         {
           "text": "Talk to Nask{at}",
@@ -8957,7 +8957,7 @@
           "talk": 84,
           "done": [{"recruited": [84]}],
           "wait": [{"has_item": [919, 1]}],
-          "at": [[784, 83400, 9600]]
+          "at": [[784, 82800, 9600]]
         }
       ],
       "closes": [],
@@ -9030,14 +9030,14 @@
           "text": "Talk to Nina{at}, answer \"Okay\" and duel her, win or lose",
           "talk": 94,
           "done": [{"any": [{"record_compare": [94, "field_81", ">=", 1]}, {"recruited": [94]}]}],
-          "at": [[208, 52500, 68400]]
+          "at": [[208, 51600, 68400]]
         },
         {
           "text": "Talk to Nina{at}, answer \"Okay\" and duel her, win or lose",
           "talk": 94,
           "again": true,
           "done": [{"recruited": [94]}],
-          "at": [[208, 52500, 68400]]
+          "at": [[208, 51600, 68400]]
         }
       ],
       "closes": [],
@@ -9201,14 +9201,14 @@
           "text": "Talk to Morfinn{at} and answer \"Okay\"",
           "talk": 122,
           "done": [{"any": [{"record_compare": [122, "field_81", ">=", 3]}, {"recruited": [122]}]}],
-          "at": [[563, 0, 21000], [563, 36000, 41700]]
+          "at": [[563, 0, 21000], [563, 35100, 41700]]
         },
         {
           "text": "Talk to Morfinn{at} and answer \"Okay\"",
           "talk": 122,
           "again": true,
           "done": [{"recruited": [122]}],
-          "at": [[563, 0, 21000], [563, 36000, 41700]]
+          "at": [[563, 0, 21000], [563, 35100, 41700]]
         }
       ],
       "closes": [],
@@ -9542,7 +9542,7 @@
         ]
       ],
       "talk": [[{"present": 143}, {"record_compare": [143, "field_83", "!=", 0]}]],
-      "steps": [{"duel": 143, "at": [[778, 76800, 10800]], "done": [{"recruited": [143]}]}],
+      "steps": [{"duel": 143, "at": [[778, 76200, 10800]], "done": [{"recruited": [143]}]}],
       "closes": [],
       "missable": false
     },
@@ -10397,7 +10397,7 @@
               ]
             }
           ],
-          "at": [[314, 31500, 43320], [314, 51300, 68400]]
+          "at": [[314, 29700, 43320], [314, 50520, 68400]]
         },
         {
           "text": "Talk to Serva{at}, answer \"Sure\" and win the duel",
@@ -10417,14 +10417,14 @@
               ]
             }
           ],
-          "at": [[314, 31500, 43320], [314, 51300, 68400]]
+          "at": [[314, 29700, 43320], [314, 50520, 68400]]
         },
         {
           "text": "Talk to Serva{at}, answer \"Sure\" and win the duel",
           "talk": 189,
           "again": true,
           "done": [{"recruited": [189]}],
-          "at": [[314, 31500, 43320], [314, 51300, 68400]]
+          "at": [[314, 29700, 43320], [314, 50520, 68400]]
         }
       ],
       "closes": [],
@@ -10440,7 +10440,7 @@
           "text": "Talk to Hyann{at}, answer \"Sure\" and win four dice games in a row (bring 8,890 Dagols or more)",
           "talk": 190,
           "done": [{"recruited": [190]}],
-          "at": [[262, 32400, 46500]]
+          "at": [[262, 27900, 46500]]
         }
       ],
       "closes": [],
@@ -10488,7 +10488,7 @@
               ]
             }
           ],
-          "at": [[265, 64800, 17700]]
+          "at": [[265, 60300, 17700]]
         },
         {
           "text": "Talk to Clarence on another day, away from Chatt",
@@ -10537,7 +10537,7 @@
           "text": "Talk to Zida{at}",
           "talk": 192,
           "done": [{"any": [{"record_compare": [192, "field_81", ">=", 1]}, {"recruited": [192]}]}],
-          "at": [[260, 50400, 57300]]
+          "at": [[260, 49500, 57300]]
         },
         {
           "text": "Talk to Zida with a Gobpakken Seed",
@@ -10760,7 +10760,7 @@
             ["What does allegro mean?", "Faster"]
           ],
           "done": [{"recruited": [200]}],
-          "at": [[267, 21300, 57000], [267, 82800, 83100]]
+          "at": [[267, 21300, 57000], [267, 81000, 83100]]
         }
       ],
       "closes": [],
@@ -10830,21 +10830,21 @@
               ]
             }
           ],
-          "at": [[265, 79500, 6900]]
+          "at": [[265, 78300, 6900]]
         },
         {
           "text": "Talk to Mikey{at} and answer \"Sure\"",
           "talk": 201,
           "again": true,
           "done": [{"any": [{"record_bit": [201, "field_81", 2]}, {"recruited": [201]}]}],
-          "at": [[265, 79500, 6900]]
+          "at": [[265, 78300, 6900]]
         },
         {
           "text": "Talk to Mikey{at} and answer \"Sure\"",
           "talk": 201,
           "again": true,
           "done": [{"recruited": [201]}],
-          "at": [[265, 79500, 6900]]
+          "at": [[265, 78300, 6900]]
         }
       ],
       "closes": [],
@@ -11641,7 +11641,7 @@
       "steps": [
         {
           "talk": 223,
-          "at": [[290, 39900, 50400], [290, 79500, 82800]],
+          "at": [[290, 39600, 50400], [290, 79200, 82800]],
           "done": [{"recruited": [223]}]
         }
       ],
@@ -11742,7 +11742,7 @@
       "steps": [
         {
           "duel": 227,
-          "at": [[290, 14700, 36000], [290, 50700, 75600]],
+          "at": [[290, 14400, 36000], [290, 50400, 75600]],
           "done": [{"recruited": [227]}],
           "text": "Talk to Georgio{at} with a two-handed sword equipped and win the duel"
         }
@@ -12061,7 +12061,7 @@
           "text": "Talk to Leona{at}",
           "talk": 233,
           "done": [{"any": [{"record_compare": [233, "field_81", ">=", 1]}, {"recruited": [233]}]}],
-          "at": [[668, 43800, 70500]]
+          "at": [[668, 42900, 70500]]
         },
         {
           "text": "Talk to Leann{at}",
@@ -12095,13 +12095,13 @@
           "text": "Give Leona the Voynich Manuscript{at}",
           "talk": 233,
           "done": [{"any": [{"record_compare": [233, "field_81", ">=", 5]}, {"recruited": [233]}]}],
-          "at": [[668, 43800, 70500]]
+          "at": [[668, 42900, 70500]]
         },
         {
           "text": "Talk to Leona{at}",
           "talk": 233,
           "done": [{"any": [{"record_compare": [233, "field_81", ">=", 6]}, {"recruited": [233]}]}],
-          "at": [[668, 43800, 70500]]
+          "at": [[668, 42900, 70500]]
         },
         {
           "text": "Get the Book of Angels from the chest in {map 88}",
@@ -12112,7 +12112,7 @@
           "talk": 233,
           "done": [{"recruited": [233]}],
           "wait": [{"has_item": [913, 1]}],
-          "at": [[668, 43800, 70500]]
+          "at": [[668, 42900, 70500]]
         }
       ],
       "closes": [{"all": [{"flag_clear": 1970}, {"flag_clear": 1969}, {"flag": 1048}]}],
@@ -12410,7 +12410,7 @@
           "text": "Talk to Putt{at} and answer \"I won't\"",
           "talk": 288,
           "done": [{"recruited": [288]}],
-          "at": [[371, 73500, 77400]]
+          "at": [[371, 72900, 77400]]
         }
       ],
       "closes": [{"recruited": [287]}],
