@@ -10703,8 +10703,35 @@
         },
         {"talk": 198, "done": [{"recruited": [198]}], "again": true}
       ],
-      "closes": [],
-      "missable": false
+      "closes": [
+        {
+          "all": [
+            {"flag_value": [773, 3, 2]},
+            {"record_compare": [198, "field_81", "!=", 2]},
+            {"lacks_item": 723},
+            {"lacks_item": 724},
+            {"lacks_item": 725},
+            {"lacks_item": 726},
+            {"lacks_item": 727},
+            {"lacks_item": 728},
+            {"lacks_item": 729},
+            {"lacks_item": 730},
+            {"lacks_item": 731},
+            {"lacks_item": 732},
+            {"lacks_item": 733},
+            {"lacks_item": 734},
+            {"lacks_item": 735},
+            {"lacks_item": 736},
+            {"lacks_item": 737},
+            {"lacks_item": 738},
+            {"lacks_item": 741},
+            {"lacks_item": 742},
+            {"lacks_item": 750}
+          ]
+        }
+      ],
+      "missable": true,
+      "safe_when": [{"record_value": [198, "field_81", 2]}]
     },
     {
       "character": 199,
