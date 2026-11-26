@@ -6755,7 +6755,6 @@
             {"flag_value": [7526, 2, 3]},
             {"flag_value": [7528, 2, 3]},
             {"flag_value": [7530, 2, 3]},
-            {"flag_value": [7532, 2, 3]},
             {"flag_value": [7534, 2, 3]}
           ]
         },
@@ -6774,13 +6773,7 @@
             {"flag_value_compare": [7528, 2, "!=", 1]}
           ]
         },
-        {
-          "all": [
-            {"flag": 1028},
-            {"flag_value_compare": [7532, 2, "!=", 2]},
-            {"flag_value_compare": [7532, 2, "!=", 1]}
-          ]
-        },
+        {"all": [{"flag": 1028}, {"flag_value": [7532, 2, 0]}]},
         {"all": [{"flag_value": [7512, 2, 2]}, {"flag_value_compare": [7522, 2, "!=", 2]}]},
         {"all": [{"flag_value": [7512, 2, 2]}, {"flag_value_compare": [7526, 2, "!=", 2]}]}
       ],
