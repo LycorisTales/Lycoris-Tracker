@@ -6780,7 +6780,9 @@
             {"flag_value_compare": [7532, 2, "!=", 2]},
             {"flag_value_compare": [7532, 2, "!=", 1]}
           ]
-        }
+        },
+        {"all": [{"flag_value": [7512, 2, 2]}, {"flag_value_compare": [7522, 2, "!=", 2]}]},
+        {"all": [{"flag_value": [7512, 2, 2]}, {"flag_value_compare": [7526, 2, "!=", 2]}]}
       ],
       "steps": [
         {
