@@ -11651,7 +11651,13 @@
     {
       "character": 224,
       "side": "nonhuman",
-      "gates": [[{"jack_level_vs_own": -5}, {"flag": 1013}, {"routine": [224, 1]}]],
+      "gates": [
+        [
+          {"jack_level_vs_own": -5},
+          {"flag": 1013},
+          {"any": [{"routine": [224, 1]}, {"routine": [224, 2]}, {"routine": [224, 3]}]}
+        ]
+      ],
       "talk": [[]],
       "steps": [
         {
