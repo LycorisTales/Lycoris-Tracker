@@ -197,31 +197,43 @@ function missed(r) {
 
 // The maps Jack can walk to: each exit takes its first row whose conditions
 // pass, as the game does, and leads on only when that row has a destination
-// (otherwise it runs a script, such as a guard turning him back). The walk
-// starts where he stands and in the town room the game starts in (map 754):
-// areas such as an optional event's own maps are left through their events,
-// not their exits. Worked out again when the flags or his map change.
+// (otherwise it runs a script, such as a guard turning him back), plus the
+// statue warps. The walk starts where he stands. An area left only through
+// its events (an optional event's own maps) has no exits of its own: the walk
+// then starts from the last map with exits he stood on, or before any, from
+// the town room the game starts in (map 754), which the Nonhuman path shuts
+// off. Worked out again when the flags or his map change.
 const TOWN_MAP = 754;
-const reach = { key: null, maps: null };
+const reach = { key: null, maps: null, lastOpen: null };
 
 function reachable(map) {
   const exits = view.data.exits;
-  const start = view.state.map;
   if (!map || !exits) return true;
+  let start = view.state.map;
+  if (exits[start]) reach.lastOpen = start;
+  else start = reach.lastOpen ?? (route() === view.data.route.nonhuman ? null : TOWN_MAP);
+  if (start == null) return true;
   const key = `${start}|${view.state.flags.join(",")}`;
   if (reach.key !== key) {
-    const starts = [start, TOWN_MAP].filter((at) => exits[at]);
-    const maps = new Set(starts);
-    const queue = [...starts];
+    const { from, to } = statues();
+    const maps = new Set([start]);
+    const queue = [start];
+    const visit = (destination) => {
+      if (destination && !maps.has(destination)) {
+        maps.add(destination);
+        queue.push(destination);
+      }
+    };
     while (queue.length) {
+      const at = queue.pop();
       const taken = new Set();
-      for (const [exit, destination, checks] of exits[queue.pop()] ?? []) {
+      for (const [exit, destination, checks] of exits[at] ?? []) {
         if (taken.has(exit) || !allHold(checks, 0)) continue;
         taken.add(exit);
-        if (destination && !maps.has(destination)) {
-          maps.add(destination);
-          queue.push(destination);
-        }
+        visit(destination);
+      }
+      for (const [n, there] of from) {
+        if (there === at) for (const [m, warp] of to) if (m !== n) visit(warp);
       }
     }
     reach.key = key;
