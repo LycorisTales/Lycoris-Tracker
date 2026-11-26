@@ -5634,7 +5634,7 @@
               {
                 "all": [
                   {"flag_value": [773, 3, 1]},
-                  {"flag_value": [7532, 2, 2]},
+                  {"flag_value_min": [7532, 2, 2]},
                   {"flag_clear": 4655}
                 ]
               }
@@ -5650,17 +5650,7 @@
             {"flag_value": [7524, 2, 2]}
           ]
         },
-        {
-          "all": [
-            {"flag_value": [7524, 2, 0]},
-            {
-              "any": [
-                {"all": [{"flag_value": [7532, 2, 3]}, {"flag_clear": 4655}]},
-                {"all": [{"flag": 1028}, {"flag_value": [7532, 2, 0]}]}
-              ]
-            }
-          ]
-        }
+        {"all": [{"flag_value": [7524, 2, 0]}, {"flag": 1028}, {"flag_value": [7532, 2, 0]}]}
       ],
       "steps": [
         {
@@ -5681,7 +5671,11 @@
           "text": "Beat Achilles in a kick duel",
           "person": 58,
           "done": [{"any": [{"flag": 4655}, {"flag_value_compare": [7524, 2, "!=", 0]}]}],
-          "when": [{"flag_value": [7532, 2, 2]}, {"flag_clear": 4655}, {"flag_value": [7524, 2, 0]}]
+          "when": [
+            {"flag_value_min": [7532, 2, 2]},
+            {"flag_clear": 4655},
+            {"flag_value": [7524, 2, 0]}
+          ]
         },
         {
           "duel": 9,
