@@ -6779,7 +6779,13 @@
       ],
       "steps": [
         {
+          "text": "Finish Gonovitch's Dilemma and A Masterpiece of Fantasy before Stone of Miracles",
+          "any_order": true,
+          "done": [{"flag_value": [7522, 2, 2]}, {"flag_value": [7526, 2, 2]}]
+        },
+        {
           "missions": [1, 2, 3, 4, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18],
+          "any_order": true,
           "done": [
             {"flag_value": [7500, 2, 2]},
             {"flag_value": [7502, 2, 2]},
