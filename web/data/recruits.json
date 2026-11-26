@@ -12397,7 +12397,7 @@
           "at": [[370, 73800, 77400]]
         }
       ],
-      "closes": [{"recruited": [288]}],
+      "closes": [{"all": [{"recruited": [288]}, {"routine": [287, 1]}]}],
       "missable": true
     },
     {
@@ -12413,7 +12413,7 @@
           "at": [[371, 72900, 77400]]
         }
       ],
-      "closes": [{"recruited": [287]}],
+      "closes": [{"all": [{"recruited": [287]}, {"routine": [288, 1]}]}],
       "missable": true
     },
     {
