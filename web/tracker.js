@@ -262,18 +262,11 @@ function available(r) {
   // needs offered, not just one on his list now).
   const gates = view.storyOnly && r.story_gates ? r.story_gates : r.gates;
   if (gates.length && !gates.some((gate) => allHold(gate, r.character))) return false;
-  // Somewhere Jack cannot get to yet (an area still closed to him): the map
-  // they join on when that is fixed, else where they stand now or anywhere
-  // their daily routine takes them (someone indoors where Jack cannot go
-  // comes out during the day). While a story event runs, someone the game
-  // has not placed on any map is not there yet (recruits met only through
-  // their own event, like Valkyrie, have no map).
-  const at = r.site_map ?? view.state.person_maps[r.character];
-  const goes = r.site_map ? [] : todaysStops(r.character).map(([, , map]) => map).filter(Boolean);
-  if (!view.storyOnly && (at ? !reachable(at) && !goes.some(reachable) : storyEvent() !== 0)) return false;
-  // A step still to do somewhere Jack cannot get to yet (an area the story
-  // has not opened): not listed until it opens.
-  if (!view.storyOnly && shownSteps(r).some((step) => !allHold(step.done, r.character) && !stepReachable(step))) {
+  // Somewhere Jack cannot get to yet (an area still closed to him): each step
+  // whose turn it is must be somewhere he can reach (later steps may lie where
+  // the earlier ones open the way), and with no steps, the recruit.
+  const now = stepsNow(r);
+  if (!view.storyOnly && (now.length ? now.some((step) => !stepReachable(step, r)) : !personReachable(r.character, r))) {
     return false;
   }
   // A guild leader needs every other member first: each one still to recruit
@@ -298,9 +291,33 @@ function available(r) {
 
 // Whether one of the places a step names (where someone stands, where Jack
 // goes) can be reached; a step naming none can.
-function stepReachable(step) {
+// The unfinished steps whose turn it is: those with no unfinished step before
+// them (steps marked `any_order` not waiting for each other).
+function stepsNow(r) {
+  const steps = shownSteps(r);
+  const finished = steps.map((step) => allHold(step.done, r.character));
+  return steps.filter((step, index) => !finished[index] && !steps.slice(0, index).some((before, at) =>
+    !finished[at] && !(step.any_order && before.any_order)));
+}
+
+// A step's places, or with none given, where the person it is with stands.
+function stepReachable(step, r) {
   const places = [...(step.at ?? []).map(([map]) => map), ...(step.go != null ? [step.go] : [])];
-  return !places.length || places.some(reachable);
+  if (places.length) return places.some(reachable);
+  const person = step.talk ?? step.duel ?? step.person ?? step.give?.[0];
+  return person == null || personReachable(person, r);
+}
+
+// Where someone can be met: the map a recruit joins on when that is fixed,
+// else where they stand now or anywhere their daily routine takes them
+// (someone indoors where Jack cannot go comes out during the day). While a
+// story event runs, someone the game has not placed on any map is not there
+// yet (recruits met only through their own event, like Valkyrie, have no map).
+function personReachable(c, r) {
+  const site = r?.character === c ? r.site_map : null;
+  const at = site ?? view.state.person_maps[c];
+  const goes = site ? [] : todaysStops(c).map(([, , map]) => map).filter(Boolean);
+  return at ? reachable(at) || goes.some(reachable) : storyEvent() === 0;
 }
 
 // Whether someone a step needs can be recruited at this point of the story
