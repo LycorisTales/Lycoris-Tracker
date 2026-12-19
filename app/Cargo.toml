@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[[bin]]
+name = "LycorisTracker"
+path = "src/main.rs"
+
 # Standalone: not part of any workspace.
 [workspace]
 
@@ -12,6 +16,12 @@ tauri-build = { version = "2", features = [] }
 serde_json = { version = "1", features = ["preserve_order"] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", default-features = false, features = ["wry", "compression", "common-controls-v6", "x11", "dbus", "custom-protocol"] }
 serde = { version = "1", features = ["derive"] }
-ureq = "2"
+# The game's Data Feed serves uncompressed HTTP on this device or the LAN.
+ureq = { version = "2", default-features = false }
+
+[profile.release]
+opt-level = "s"
+strip = "symbols"
+panic = "abort"

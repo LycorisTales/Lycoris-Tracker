@@ -1,0 +1,120 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version tag (v0.1.0 or v0.1.0-beta.1)
+        type: string
+        required: true
+      prerelease:
+        description: Mark as pre-release (always on for alpha, beta and rc tags)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tracker-release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.validate.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Validate branch and unused tag before starting builds
+        id: validate
+        env:
+          TAG: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "::error::Release Tracker from main."
+            exit 1
+          fi
+          number='(0|[1-9][0-9]*)'
+          pattern="^v$number\.$number\.$number(-(alpha|beta|rc)\.$number)?$"
+          if ! [[ "$TAG" =~ $pattern ]]; then
+            echo "::error::Expected v0.1.0 or a numbered alpha, beta or rc tag such as v0.1.0-rc.1."
+            exit 1
+          fi
+          # Each Windows version field is an unsigned 16-bit number.
+          for field in "${BASH_REMATCH[@]:1:3}"; do
+            if (( ${#field} > 5 || field > 65535 )); then
+              echo "::error::Version components must be in the range 0 to 65535."
+              exit 1
+            fi
+          done
+          existing="$(git ls-remote --refs origin "refs/tags/$TAG")"
+          if [[ -n "$existing" ]]; then
+            echo "::error::$TAG already exists."
+            exit 1
+          fi
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: check
+    uses: ./.github/workflows/build.yml
+    with:
+      release_version: ${{ needs.check.outputs.version }}
+
+  publish:
+    needs: [check, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      TAG: ${{ inputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: LycorisTracker-*-${{ github.run_number }}
+          merge-multiple: true
+          path: packages
+
+      - name: Collect all three downloads and generate checksums
+        run: |
+          set -euo pipefail
+          mkdir release
+          for package in windows-x64.zip macos-arm64.zip linux-x64.deb; do
+            test -s "packages/LycorisTracker-$package"
+            cp "packages/LycorisTracker-$package" "release/LycorisTracker-$TAG-$package"
+          done
+          (cd release && sha256sum LycorisTracker-* > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - name: Attest public release packages
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release/LycorisTracker-*
+
+      - name: Publish the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          LycorisTracker is a standalone companion for Lycoris Tales. In the game, choose **Settings → Game → Data Feed → This Device**, then open Tracker in Auto mode.
+
+          - **Windows x64** — Extract the ZIP and open LycorisTracker.exe. Requires Microsoft Edge WebView2.
+          - **macOS 13+ (Apple Silicon)** — Extract the ZIP and open LycorisTracker.app. The app is ad-hoc signed and not notarized.
+          - **Linux x64** — Install the .deb on a Debian-based distribution with WebKitGTK 4.1.
+          NOTES
+          printf '\nBuilt from %s. [Build log](%s/%s/actions/runs/%s)\n' \
+            "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GH_REPO" "$GITHUB_RUN_ID" >> notes.md
+          flags=()
+          if [[ "$PRERELEASE" == true || "$TAG" == *-* ]]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$TAG" release/* --target "$GITHUB_SHA" \
+            --title "LycorisTracker ${TAG#v}" --notes-file notes.md "${flags[@]}"

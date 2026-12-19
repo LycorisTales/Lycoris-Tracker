@@ -1,0 +1,134 @@
+name: Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      windows:
+        description: Windows x64
+        type: boolean
+        default: false
+      macos:
+        description: macOS Apple Silicon
+        type: boolean
+        default: false
+      linux:
+        description: Linux x64 (Debian package)
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      release_version:
+        description: Validated release version without the leading v
+        type: string
+        required: true
+      windows:
+        type: boolean
+        default: true
+      macos:
+        type: boolean
+        default: true
+      linux:
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# Cancel superseded manual builds of the same selection, never a release.
+concurrency:
+  group: tracker-build-${{ github.workflow }}-${{ github.ref }}-${{ inputs.windows }}-${{ inputs.macos }}-${{ inputs.linux }}
+  cancel-in-progress: ${{ !inputs.release_version }}
+
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    if: inputs.windows
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps: &build
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Linux build and packaging tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev \
+            libxdo-dev libssl-dev build-essential pkg-config dpkg-dev desktop-file-utils
+
+      - name: Check frontend and set package version
+        id: package
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
+        run: |
+          set -euo pipefail
+          node --check web/tracker.js
+          rustc --version
+          version="$RELEASE_VERSION"
+          if [[ -z "$version" ]]; then
+            version="$(awk -F '"' '/^version = / {print $2; exit}' app/Cargo.toml)"
+          fi
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            echo "MACOSX_DEPLOYMENT_TARGET=$(plutil -extract bundle.macOS.minimumSystemVersion raw -o - app/tauri.conf.json)" >> "$GITHUB_ENV"
+          fi
+
+      # Cache dependencies across manual and release runs. The embedded web
+      # files and release version are inputs to the final application only.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: app
+          shared-key: tracker-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Build LycorisTracker
+        env:
+          TAURI_CONFIG: '{"version":"${{ steps.package.outputs.version }}"}'
+        run: cargo build --locked --release --manifest-path app/Cargo.toml --bin LycorisTracker
+
+      - name: Package Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          $exe = Get-Item -LiteralPath 'app/target/release/LycorisTracker.exe'
+          if ($exe.VersionInfo.ProductVersion -ne $env:VERSION) { throw 'Incorrect executable version' }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -LiteralPath $exe.FullName -DestinationPath dist/LycorisTracker-windows-x64.zip -CompressionLevel Optimal
+
+      - name: Package macOS
+        if: runner.os == 'macOS'
+        env:
+          VERSION: ${{ steps.package.outputs.version }}
+        run: bash platform/macos/package.sh app/target/release/LycorisTracker "$VERSION" dist
+
+      - name: Package Linux
+        if: runner.os == 'Linux'
+        env:
+          VERSION: ${{ steps.package.outputs.version }}
+        run: bash platform/linux/package.sh app/target/release/LycorisTracker "$VERSION" dist
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: LycorisTracker-${{ github.job }}-${{ github.run_number }}
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  macos:
+    if: inputs.macos
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps: *build
+
+  linux:
+    if: inputs.linux
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps: *build
