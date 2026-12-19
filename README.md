@@ -28,6 +28,8 @@ cargo build --release --locked --manifest-path app/Cargo.toml
 
 The executable is `app/target/release/LycorisTracker` (`.exe` on Windows) unless you override Cargo's target directory. The build embeds `web/`, compacting its data files. No Node installation or separate web server is required to run the app.
 
+Run `node --test tests/*.test.js` from the repository root to check recruitment steps, route updates and feed reconnections. The tests use Node's built-in test runner and simulated game data. Each platform build runs them before compiling Tracker.
+
 ## GitHub Actions
 
 Neither workflow runs on a push or pull request. Both use the same cached Cargo build.

@@ -110,7 +110,7 @@ button { font: inherit; color: inherit; }
 .address[hidden] { display: none; }
 .address .modes, .address .manual { display: inline-flex; align-items: center; gap: 6px 10px; }
 .address .modes label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
-.address[data-mode="auto"] .manual { display: none; }
+.address[data-mode="auto"] .manual, .address[data-mode="manual"] .auto { display: none; }
 .address .modes { margin-right: 18px; }
 .address input[type="text"] { font: inherit; width: 14em; padding: 2px 6px; border: 2px solid var(--plate-edge); background: transparent; }
 .address button { font: inherit; padding: 2px 10px; border: 2px solid var(--plate-edge); background: transparent; cursor: pointer; }

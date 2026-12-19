@@ -14,6 +14,7 @@
 
 use std::error::Error;
 use std::io::{BufRead, BufReader, Read};
+use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -272,7 +273,21 @@ fn art(feed: &Feed, path: &str) -> tauri::http::Response<Vec<u8>> {
         .unwrap_or_else(|_| missing())
 }
 
-fn main() {
+// A release build launched from Explorer has no console or working webview
+// to show a startup error.
+#[cfg(all(windows, not(debug_assertions)))]
+fn show_startup_error(message: &str) {
+    use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
+    use windows::core::{HSTRING, w};
+
+    let text = HSTRING::from(message);
+    // SAFETY: Both strings outlive the modal call. No owner window is needed.
+    unsafe {
+        MessageBoxW(None, &text, w!("LycorisTracker"), MB_OK | MB_ICONERROR);
+    }
+}
+
+fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
     let mut wanted = std::env::var("LYCORIS_FEED")
         .ok()
@@ -313,6 +328,11 @@ fn main() {
         })
         .run(tauri::generate_context!());
     if let Err(error) = result {
-        eprintln!("Lycoris Tracker: {error}");
+        let message = format!("LycorisTracker could not start.\n\n{error}");
+        eprintln!("{message}");
+        #[cfg(all(windows, not(debug_assertions)))]
+        show_startup_error(&message);
+        return ExitCode::FAILURE;
     }
+    ExitCode::SUCCESS
 }

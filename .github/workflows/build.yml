@@ -59,7 +59,7 @@ jobs:
             libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev \
             libxdo-dev libssl-dev build-essential pkg-config dpkg-dev desktop-file-utils
 
-      - name: Check frontend and set package version
+      - name: Test frontend and set package version
         id: package
         shell: bash
         env:
@@ -67,6 +67,7 @@ jobs:
         run: |
           set -euo pipefail
           node --check web/tracker.js
+          node --test tests/*.test.js
           rustc --version
           version="$RELEASE_VERSION"
           if [[ -z "$version" ]]; then

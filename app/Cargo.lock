@@ -1869,6 +1869,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "ureq",
+ "windows",
 ]
 
 [[package]]

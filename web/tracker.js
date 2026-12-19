@@ -6,7 +6,25 @@
 // In the app (Tauri), the game's feed and art come through the app, not the
 // web view: art as the `art` link scheme, the feed as `feed` app events.
 const app = globalThis.__TAURI__ ?? null;
-const artUrl = (path) => (app ? app.core.convertFileSrc(path, "art") : `art/${path}`);
+// The same path may name different pictures on another disc. Give each
+// game its own URLs and ignore responses from an earlier game.
+let artRound = 0;
+function artUrl(path) {
+  const url = app ? app.core.convertFileSrc(path, "art") : `art/${path}`;
+  return `${url}?source=${artRound}`;
+}
+
+async function readArt(path, apply, format = "json") {
+  const round = artRound;
+  let data = null;
+  try {
+    const response = await fetch(artUrl(path));
+    if (response.ok) data = await response[format]();
+  } catch {
+    // Missing art falls back to the page's own text and colours.
+  }
+  if (round === artRound) apply(data);
+}
 
 const RECORD = { recruited: 0x10, level: 0x25, guild: 0x55, guildRank: 0x57 };
 const PERSONS = 305;
@@ -202,7 +220,7 @@ function missed(r) {
 // its events (an optional event's own maps) has no exits of its own: the walk
 // then starts from the last map with exits he stood on, or before any, from
 // the town room the game starts in (map 754), which the Nonhuman path shuts
-// off. Worked out again when the flags or his map change.
+// off. Exits can depend on recruitment as well as flags and the starting map.
 const TOWN_MAP = 754;
 const reach = { key: null, maps: null, lastOpen: null };
 
@@ -519,7 +537,7 @@ function drawNav() {
   node.hidden = !nav || view.inBattle;
   if (!nav) return;
   const map = navMaps(nav)[0];
-  const signature = `${nav.person != null ? portraitUrl(nav.person) : ""}|${map}`;
+  const signature = `${artRound}|${nav.person != null ? portraitUrl(nav.person) : ""}|${map}`;
   if (node.dataset.signature === signature) return;
   node.dataset.signature = signature;
   const card = nav.person != null
@@ -644,16 +662,13 @@ const plateKeys = new Map();
 function plateKey(map) {
   if (!plateKeys.has(map)) {
     plateKeys.set(map, `map ${map}`);
-    fetch(artUrl(`map/${map}.png`))
-      .then((response) => (response.ok ? response.arrayBuffer() : null))
-      .then((buffer) => {
-        if (!buffer) return;
-        let hash = 2166136261;
-        for (const byte of new Uint8Array(buffer)) hash = Math.imul(hash ^ byte, 16777619);
-        plateKeys.set(map, `${buffer.byteLength}:${hash >>> 0}`);
-        if (view.open != null && view.state) openDetail(view.open);
-      })
-      .catch(() => {});
+    readArt(`map/${map}.png`, (buffer) => {
+      if (!buffer) return;
+      let hash = 2166136261;
+      for (const byte of new Uint8Array(buffer)) hash = Math.imul(hash ^ byte, 16777619);
+      plateKeys.set(map, `${buffer.byteLength}:${hash >>> 0}`);
+      if (view.open != null && view.state) openDetail(view.open);
+    }, "arrayBuffer");
   }
   return plateKeys.get(map);
 }
@@ -759,18 +774,25 @@ function stepText(step) {
 // its spacing-table advance. A character the font lacks keeps the page font.
 const font = { metrics: null };
 
-async function loadFont() {
+function loadFont() {
   if (view.names.build !== "usa") return;
-  try {
-    const response = await fetch(artUrl("font.json"));
-    if (!response.ok) return;
-    font.metrics = await response.json();
+  readArt("font.json", (metrics) => {
+    if (!metrics) return;
+    font.metrics = metrics;
     document.body.classList.add("glyph-font");
     const { columns, rows } = font.metrics;
     document.body.style.setProperty("--atlas-size", `${columns * 0.5}em ${rows}em`);
     glyphs(document.body);
-  } catch {
-    // No glyphs: the page font stays.
+  });
+}
+
+function resetFont() {
+  if (!font.metrics) return;
+  font.metrics = null;
+  document.body.classList.remove("glyph-font");
+  document.body.style.removeProperty("--atlas-size");
+  for (const line of document.querySelectorAll(".gl[aria-label]")) {
+    line.replaceWith(line.getAttribute("aria-label"));
   }
 }
 
@@ -804,7 +826,7 @@ function glyphs(root) {
   while (walker.nextNode()) nodes.push(walker.currentNode);
   for (const node of nodes) {
     const text = node.nodeValue;
-    const line = el("span", { class: "gl", "aria-label": text.trim() });
+    const line = el("span", { class: "gl", "aria-label": text });
     text.split(/(\s+)/).forEach((part) => {
       if (!part) return;
       line.append(/^\s+$/.test(part) ? el("span", { class: "gs" }) : glyphWord(part));
@@ -839,7 +861,7 @@ function portraitUrl(c) {
   const bytes = record(c);
   let hash = bytes[0x77] ?? 0;
   for (let at = 0x2c; at < 0x4c; at++) hash = (hash * 31 + (bytes[at] ?? 0)) | 0;
-  return `${artUrl(`portrait/${c}.png`)}?v=${(hash >>> 0).toString(36)}`;
+  return `${artUrl(`portrait/${c}.png`)}&v=${(hash >>> 0).toString(36)}`;
 }
 
 // A character's battle card, tagged so it is fetched again when anything the
@@ -851,7 +873,7 @@ function cardUrl(c, variant, down) {
   let hash = 0;
   for (const at of [0x11, 0x25, 0x54, 0x58, 0x59, 0x77]) hash = (hash * 31 + (bytes[at] ?? 0)) | 0;
   for (let at = 0x2c; at < 0x4c; at++) hash = (hash * 31 + (bytes[at] ?? 0)) | 0;
-  return `${url}?v=${(hash >>> 0).toString(36)}`;
+  return `${url}&v=${(hash >>> 0).toString(36)}`;
 }
 
 // Pictures already loaded, by address: redrawing reuses them instead of
@@ -1136,10 +1158,11 @@ function recruitDetail(r) {
       // `any_order` not for each other) and for its own wait checks.
       const turn = !steps.slice(0, index).some((before, at) =>
         !finished[at] && !(step.any_order && before.any_order));
+      // Check every requirement, including those already explained by the step text.
+      const ready = turn && allHold(step.wait ?? [], c);
       // With a place and time shown, the time-of-day spot check says nothing more.
       const waits = (step.wait ?? []).filter((check) =>
         words(check, c) != null && !(step.at && Object.keys(check)[0] === "record_bit"));
-      const ready = turn && waits.every((check) => holds(check, c));
       const parts = [];
       waits.forEach((check, at) => {
         if (at) parts.push(" · ");
@@ -1426,13 +1449,10 @@ function cornerParts(triangles) {
 function floorOf(map) {
   if (!floors.has(map)) {
     floors.set(map, undefined);
-    fetch(artUrl(`floor/${map}.json`))
-      .then((response) => (response.ok ? response.json() : null))
-      .catch(() => null)
-      .then((data) => {
-        floors.set(map, data);
-        drawMap();
-      });
+    readArt(`floor/${map}.json`, (data) => {
+      floors.set(map, data);
+      drawMap();
+    });
   }
   return floors.get(map);
 }
@@ -1605,13 +1625,14 @@ function fighterName({ c, variant }) {
 
 // Where the camp card's HP pictures sit on the card, and its gauge fill's
 // span, in plane units (`hp.json`).
-async function loadHpLayout() {
-  try {
-    const response = await fetch(artUrl("hp.json"));
-    if (response.ok) view.hpLayout = await response.json();
-  } catch {
-    // No disc yet: asked again at the next connection.
-  }
+function loadHpLayout() {
+  if (view.hpLoading) return;
+  view.hpLoading = true;
+  readArt("hp.json", (layout) => {
+    view.hpLoading = false;
+    view.hpLayout = layout;
+    if (layout) drawBattle();
+  });
 }
 
 // Shows `src` in `image` once it has loaded, so the picture before it stays
@@ -1716,7 +1737,7 @@ function drawBattle() {
   // empties for an instant mid-battle is not a new battle.
   if (all.length) {
     view.battleGone = null;
-  } else if (view.inBattle) {
+  } else if (view.inBattle && view.state) {
     view.battleGone ??= performance.now();
     if (performance.now() - view.battleGone < 1500) {
       setTimeout(redrawMap, 1600);
@@ -1771,9 +1792,7 @@ function drawBattle() {
     return;
   }
   if (!view.hpLayout) {
-    loadHpLayout().then(() => {
-      if (view.hpLayout) drawBattle();
-    });
+    loadHpLayout();
     return;
   }
   const hero = all.find(({ mark }) => mark === 1);
@@ -1970,18 +1989,15 @@ const goalRing = { frames: [], timer: null, shown: -1 };
 
 function loadGoalRing() {
   goalRing.frames = [];
-  fetch(artUrl("index.json"))
-    .then((response) => (response.ok ? response.json() : null))
-    .then((index) => {
-      const length = index?.paf?.["5"]?.["750"] ?? 0;
-      for (let frame = 0; frame < length; frame += 1) {
-        const image = new Image();
-        image.onload = () => drawMap();
-        image.src = artUrl(`paf/5/746/at-750-${frame}/area--16,-16,16,16.png`);
-        goalRing.frames.push(image);
-      }
-    })
-    .catch(() => {});
+  readArt("index.json", (index) => {
+    const length = index?.paf?.["5"]?.["750"] ?? 0;
+    for (let frame = 0; frame < length; frame += 1) {
+      const image = new Image();
+      image.onload = () => drawMap();
+      image.src = artUrl(`paf/5/746/at-750-${frame}/area--16,-16,16,16.png`);
+      goalRing.frames.push(image);
+    }
+  });
 }
 
 // The loop frame showing now: the game moves it one frame each 60 Hz tick.
@@ -2320,6 +2336,11 @@ function mapTap(event) {
 
 function applyChange(change) {
   for (const [key, value] of Object.entries(change)) {
+    // Recruiting someone can open a guarded exit without changing any flags.
+    if (key === "records") {
+      reach.key = routes.key = null;
+      if (Array.isArray(value)) view.bytes.clear();
+    }
     if (Array.isArray(view.state[key]) && value && typeof value === "object" && !Array.isArray(value)) {
       for (const [index, entryValue] of Object.entries(value)) {
         view.state[key][Number(index)] = entryValue;
@@ -2348,7 +2369,8 @@ function feedSource() {
   const handlers = {};
   app.event.listen("feed", ({ payload }) => {
     for (const handler of handlers[payload.kind] ?? []) handler({ data: payload.data });
-  }).then(() => app.core.invoke("feed_start", { address: wantedAddress() }));
+  }).then(() => app.core.invoke("feed_start", { address: wantedAddress() }))
+    .catch(startupFailed);
   return { addEventListener: (kind, handler) => (handlers[kind] ??= []).push(handler) };
 }
 
@@ -2406,31 +2428,60 @@ function addressForm() {
   });
 }
 
+// A full state starts a game. The feed can stay open across an unload and
+// the next disc, even when both games are standing on the same map.
+function replaceGame(state) {
+  if (!view.state && !state) return;
+  artRound++;
+  view.state = null;
+  if (view.inBattle) drawBattle();
+  if (view.open != null) {
+    closePicture();
+    closeDetail();
+  }
+  view.bytes.clear();
+  view.beforeEvent = view.missedSeen = null;
+  view.nav = view.ring = view.mapView = view.mapBounds = null;
+  view.mapMarks = [];
+  motion.actors.clear();
+  motion.map = null;
+  motion.span = motion.last = 0;
+  reach.lastOpen = reach.key = routes.key = null;
+  walk.key = walk.cost = walk.entry = null;
+  view.names = { characters: [], items: [] };
+  view.hpLayout = null;
+  view.hpLoading = false;
+  goalRing.shown = -1;
+  goalRing.frames = [];
+  for (const cache of [shown, pictures, floors, faces, plates, plateKeys]) cache.clear();
+  resetFont();
+
+  view.state = state;
+  styleArt();
+  if (!state) return;
+  noteActors();
+  noteMapView();
+  loadGoalRing();
+  readArt("names.json", (names) => {
+    if (!names) return;
+    view.names = names;
+    loadFont();
+    redraw();
+  });
+}
+
 function connect() {
   const feed = feedSource();
   feed.addEventListener("hello", (event) => {
+    // A connection can precede disc selection. Art is available with the
+    // first non-null state, not necessarily when the server says hello.
+    replaceGame(null);
     view.connected = true;
     view.dayTicks = JSON.parse(event.data).day_ticks;
-    // Map names come from the game just reached.
-    plateKeys.clear();
-    loadGoalRing();
-    // The card layout comes from the game just reached.
-    view.hpLayout = null;
-    // In the app the art comes from the game just found: what failed before
-    // (another address, or none yet) is asked for again.
-    if (app) {
-      styleArt();
-      if (!font.metrics) loadFont().then(redraw);
-    }
     redraw();
   });
   feed.addEventListener("state", (event) => {
-    view.state = JSON.parse(event.data);
-    view.bytes.clear();
-    noteActors();
-    noteMapView();
-    // Names come from the disc; a page opened before one was loaded asks again.
-    if (view.state && !view.names.characters.length) loadNames().then(redraw);
+    replaceGame(JSON.parse(event.data));
     redraw();
   });
   feed.addEventListener("change", (event) => {
@@ -2454,20 +2505,9 @@ function connect() {
   // on its own when the game runs again.
   feed.addEventListener("error", () => {
     view.connected = false;
-    view.state = null;
-    view.missedSeen = null;
+    replaceGame(null);
     redraw();
   });
-}
-
-async function loadNames() {
-  try {
-    const response = await fetch(artUrl("names.json"));
-    if (response.ok) view.names = await response.json();
-  } catch {
-    // No disc yet: the next state asks again.
-  }
-  if (!font.metrics) await loadFont();
 }
 
 // The camp menu's back and tabs, the message box and the party frame, drawn
@@ -2485,17 +2525,20 @@ const STYLE_ART = {
   party: "window/13/9/plates-2.png",
 };
 
-// The stylesheet's pictures from the app's art scheme; each connection asks
-// for them afresh.
-let artRound = 0;
 function styleArt() {
-  artRound += 1;
   for (const [name, path] of Object.entries(STYLE_ART)) {
-    document.documentElement.style.setProperty(`--art-${name}`, `url("${artUrl(path)}?c=${artRound}")`);
+    const image = view.state ? `url("${artUrl(path)}")` : "none";
+    document.documentElement.style.setProperty(`--art-${name}`, image);
   }
 }
 
-async function start() {
+function startupFailed(error) {
+  const status = document.getElementById("connection");
+  status.hidden = false;
+  setText(status, `Tracker could not start. ${error.message ?? error}`);
+}
+
+async function initialize() {
   if (app) {
     addressForm();
     styleArt();
@@ -2546,15 +2589,19 @@ async function start() {
   document.addEventListener("contextmenu", (event) => {
     if (!event.target.closest("input, textarea")) event.preventDefault();
   });
-  view.data = await fetch("data/recruits.json").then((response) => response.json());
+  const recruits = await fetch("data/recruits.json");
+  if (!recruits.ok) throw new Error("Recruit data is missing.");
+  view.data = await recruits.json();
   // The items each map's scripts give (chests, pots, crates), by map.
   view.items = await fetch("data/items.json").then((response) => (response.ok ? response.json() : {}))
     .catch(() => ({}));
   showTab("recruits");
   connect();
   draw();
-  // The first names request reads the disc's art; the feed does not wait.
-  loadNames().then(redraw);
+}
+
+function start() {
+  return initialize().catch(startupFailed);
 }
 
 start();
